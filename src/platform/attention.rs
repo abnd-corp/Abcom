@@ -44,12 +44,14 @@ pub(crate) fn init_notification_identity(data_dir: &std::path::Path) {
     #[cfg(target_os = "macos")]
     {
         let _ = data_dir;
-        // `cargo run` n'a pas de bundle : l'identité par défaut reste celle du système.
-        let bundle = objc2_foundation::NSBundle::mainBundle().bundleIdentifier();
-        if bundle.is_some_and(|id| id.to_string() == APP_ID) {
-            if let Err(error) = notify_rust::set_application(APP_ID) {
-                tracing::warn!(%error, "identité des notifications macOS");
-            }
+        // L'app Abcom connue du système (ce bundle, ou celle installée quand on lance un build
+        // de développement) ; à défaut, l'identité par défaut du système.
+        let bundle = notify_rust::get_bundle_identifier_or_default("Abcom");
+        if bundle != APP_ID {
+            tracing::debug!(%bundle, "aucune app Abcom connue : notifications au nom du système");
+        }
+        if let Err(error) = notify_rust::set_application(&bundle) {
+            tracing::warn!(%error, "identité des notifications macOS");
         }
     }
     #[cfg(windows)]
