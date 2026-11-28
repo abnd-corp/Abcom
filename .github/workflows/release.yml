@@ -80,6 +80,8 @@ jobs:
 
       - name: Build release
         if: runner.os != 'macOS'
+        env:
+          ABCOM_KLIPY_API_KEY: ${{ secrets.ABCOM_KLIPY_API_KEY }}
         run: cargo build --release --locked --target ${{ matrix.target }}
 
       - name: Archive (Linux)
@@ -88,6 +90,8 @@ jobs:
 
       - name: Application universelle et archive (macOS)
         if: runner.os == 'macOS'
+        env:
+          ABCOM_KLIPY_API_KEY: ${{ secrets.ABCOM_KLIPY_API_KEY }}
         run: |
           bash scripts/build_macos_universal.sh dist/universal/abcom
           python3 scripts/package_macos.py dist/universal/abcom dist/Abcom.app
