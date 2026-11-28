@@ -57,6 +57,8 @@ def generate(artifacts, output, base_url, version, tap_output=None):
   homepage "https://github.com/abnd-corp/Abcom"
 
   depends_on arch: :arm64
+  # L'application se met à jour elle-même : `brew upgrade` ne la remplace pas en concurrence.
+  auto_updates true
 
   app "Abcom.app"
 

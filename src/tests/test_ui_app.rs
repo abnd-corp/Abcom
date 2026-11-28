@@ -76,6 +76,7 @@ fn test_app() -> AbcomApp {
             send_media_tx,
             media_offer_rx,
             trust: Arc::new(TrustStore::new(HashMap::new(), None)),
+            update: None,
         },
     )
 }
