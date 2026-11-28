@@ -1,6 +1,7 @@
 //! Mise à jour automatique depuis les releases GitHub : recherche, téléchargement, vérification de
 //! la signature et préparation. Rien n'est exécuté ni extrait avant la vérification.
 
+pub mod apply;
 pub(crate) mod fetch;
 pub(crate) mod install;
 pub(crate) mod release;
@@ -37,11 +38,10 @@ pub enum UpdateStatus {
         version: String,
         percent: u8,
     },
-    /// Version vérifiée et préparée, prête à remplacer l'installation.
+    /// Version vérifiée et installée : elle s'ouvre au prochain lancement ou au redémarrage.
     Ready {
         version: String,
         page: String,
-        staged: PathBuf,
     },
     /// Version disponible que l'utilisateur installe lui-même.
     Manual {
@@ -140,7 +140,7 @@ async fn run(
             client: client.take().unwrap_or_else(fetch::Client::new),
             kind: kind.clone(),
             data_dir: data_dir.clone(),
-            skipped: skipped(&attempts),
+            skipped: [skipped(&attempts), apply::failed_versions(&data_dir)].concat(),
             reporter: reporter.clone(),
         };
         let wait = match tokio::task::spawn_blocking(move || job.check()).await {
@@ -227,6 +227,12 @@ impl Job {
     }
 
     fn find_and_prepare(&mut self) -> Result<UpdateStatus, Failure> {
+        // Une seule mise à jour en attente : la copie de secours doit rester la version qui tourne.
+        if let Some(pending) = apply::read_pending(&self.data_dir) {
+            if pending.version != release::current_version() {
+                return Ok(ready(&pending.version));
+            }
+        }
         let releases = self.client.releases().map_err(|error| Failure {
             retry_after: match error {
                 fetch::FetchError::RateLimited(wait) => Some(wait),
@@ -256,16 +262,17 @@ impl Job {
         };
         stage::clean_other_versions(&self.data_dir, Some(&candidate.version));
         let dir = stage::staging_dir(&self.data_dir, &candidate.version);
+        let fail = |message| Failure::new(message, Some(&candidate.version));
         let staged = match read_ready_marker(&dir) {
             Some(staged) => staged,
             None => self
                 .prepare(&candidate.version, &artifact, &signature, &dir)
-                .map_err(|message| Failure::new(message, Some(&candidate.version)))?,
+                .map_err(fail)?,
         };
+        apply::install(kind, &staged, &candidate.version, &self.data_dir).map_err(fail)?;
         Ok(UpdateStatus::Ready {
             version,
             page: candidate.page,
-            staged,
         })
     }
 
@@ -317,6 +324,13 @@ impl Job {
         )?;
         tracing::info!(%version, "mise à jour prête");
         Ok(staged)
+    }
+}
+
+fn ready(version: &Version) -> UpdateStatus {
+    UpdateStatus::Ready {
+        version: version.to_string(),
+        page: format!("https://github.com/abnd-corp/Abcom/releases/tag/v{version}"),
     }
 }
 

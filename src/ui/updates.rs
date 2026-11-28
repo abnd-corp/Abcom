@@ -57,6 +57,7 @@ pub(crate) fn status_text(
 impl AbcomApp {
     /// Rubrique « Mises à jour » de Paramètres → Général.
     pub(crate) fn render_updates_settings(&mut self, ui: &mut egui::Ui) {
+        let mut restart = false;
         ui.vertical(|ui| {
             let version = self
                 .t(i18n::MAJ_VERSION_MODELE)
@@ -65,6 +66,7 @@ impl AbcomApp {
             let auto_label = self.t(i18n::MAJ_AUTO);
             let check_label = self.t(i18n::MAJ_RECHERCHER);
             let page_label = self.t(i18n::MAJ_PAGE);
+            let restart_label = self.t(i18n::MAJ_REDEMARRER);
             let Some(update) = &self.update else {
                 ui.label(egui::RichText::new(self.t(i18n::MAJ_DEV)).small().weak());
                 return;
@@ -87,11 +89,64 @@ impl AbcomApp {
             }
             let (text, page) = status_text(&status, self.update_auto, self.ui_language);
             ui.label(egui::RichText::new(text).small().weak());
+            if matches!(status, UpdateStatus::Ready { .. }) && ui.button(restart_label).clicked() {
+                restart = true;
+            }
             if let Some(page) = page {
                 ui.hyperlink_to(page_label, page);
             }
         });
+        if restart {
+            self.restart_to_update(ui.ctx());
+        }
     }
+}
+
+impl AbcomApp {
+    /// Après quelques secondes de fonctionnement, une version tout juste installée est confirmée.
+    pub(crate) fn confirm_update_health(&mut self, ctx: &egui::Context) {
+        let Some(due) = self.update_health_due else {
+            return;
+        };
+        let now = std::time::Instant::now();
+        if now < due {
+            ctx.request_repaint_after(due - now);
+            return;
+        }
+        self.update_health_due = None;
+        crate::update::apply::report_healthy(&crate::config::data_dir());
+    }
+
+    /// « Redémarrer pour mettre à jour » : l'ancienne version supervise le lancement de la
+    /// nouvelle, puis l'application se ferme normalement (base enregistrée, ports libérés).
+    pub(crate) fn restart_to_update(&mut self, ctx: &egui::Context) {
+        let args = relaunch_args(std::env::args().skip(1), self.window_hidden);
+        match crate::update::apply::restart(&crate::config::data_dir(), &args) {
+            Ok(()) => {
+                tracing::info!("arrêt : redémarrage pour mise à jour");
+                self.really_quit = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Err(error) => {
+                tracing::warn!(%error, "redémarrage pour mise à jour impossible");
+                let message = self
+                    .t(i18n::MAJ_ETAT_ECHEC_MODELE)
+                    .replace("{erreur}", &error);
+                self.notify(&message);
+            }
+        }
+    }
+}
+
+/// Arguments de la nouvelle version : ceux du lancement, avec `--minimized` seulement si la
+/// fenêtre est repliée au moment du redémarrage.
+pub(crate) fn relaunch_args(args: impl Iterator<Item = String>, hidden: bool) -> Vec<String> {
+    let flag = crate::platform::autostart::START_MINIMIZED_FLAG;
+    let mut kept: Vec<String> = args.filter(|arg| arg != flag).collect();
+    if hidden {
+        kept.push(flag.to_string());
+    }
+    kept
 }
 
 #[cfg(test)]

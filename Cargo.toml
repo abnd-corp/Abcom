@@ -136,7 +136,8 @@ zbus = { version = "6.2.1", default-features = false, features = ["proxy"] }
 # de la barre des tâches (style « outil ») tout en la gardant « visible » pour
 # Windows, afin que la boucle egui continue de tourner (tray + notifications).
 # Console : l'aide et les erreurs rejoignent le terminal appelant (application graphique).
-# Threading/SystemInformation : architecture réelle de la machine pour la mise à jour.
+# Threading/SystemInformation : architecture réelle de la machine pour la mise à jour ;
+# Registry : version affichée par Windows et WinGet après une mise à jour.
 windows-sys = { version = "0.61.2", features = [
     "Win32_Foundation",
     "Win32_UI_WindowsAndMessaging",
@@ -145,6 +146,7 @@ windows-sys = { version = "0.61.2", features = [
     "Win32_System_Console",
     "Win32_System_Threading",
     "Win32_System_SystemInformation",
+    "Win32_System_Registry",
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

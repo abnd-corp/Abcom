@@ -324,6 +324,8 @@ pub(crate) struct AbcomApp {
     pub(crate) update: Option<crate::update::UpdateHandle>,
     /// Mise à jour automatique activée (persisté).
     pub(crate) update_auto: bool,
+    /// Moment où cette version sera déclarée saine (mise à jour confirmée, copie de secours retirée).
+    pub(crate) update_health_due: Option<std::time::Instant>,
     pub(crate) net: NetworkChannels,
     pub(crate) composer: ComposerState,
     pub(crate) show_attachment_menu: bool,
@@ -629,6 +631,10 @@ impl AbcomApp {
             really_quit: false,
             notif_preview,
             autostart_enabled,
+            update_health_due: channels
+                .update
+                .is_some()
+                .then(|| std::time::Instant::now() + crate::update::apply::HEALTHY_AFTER),
             update: channels.update,
             update_auto,
             chat_cache: snapshot::ChatCache::default(),
@@ -1126,6 +1132,7 @@ impl eframe::App for AbcomApp {
         }
 
         self.apply_start_minimized(ctx);
+        self.confirm_update_health(ctx);
 
         // Actions tray (les callbacks ont déjà réveillé l'UI).
         if let Some(t) = &self.tray {

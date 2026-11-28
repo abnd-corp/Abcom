@@ -8,6 +8,9 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 ## [Non publié]
 
 ### Ajouté
+- Installation des mises à jour au même emplacement, sans droits administrateur ni alerte : la version courante devient une copie de secours cachée, la nouvelle s'ouvre au prochain lancement. « Redémarrer maintenant » laisse l'ancienne version superviser la nouvelle ; un échec ou deux démarrages ratés restaurent l'ancienne version et la base d'avant la mise à jour
+
+### Ajouté
 - Recherche des mises à jour sur les releases GitHub (instance principale d'une release, au démarrage puis toutes les six heures environ) : la version suivante est téléchargée, vérifiée par sa signature minisign et essayée avant d'être déclarée prête. Paramètres → Général → Mises à jour : version, réglage automatique, recherche manuelle et état. Flatpak, Nix et les emplacements non modifiables indiquent la marche à suivre
 
 ### Sécurité
