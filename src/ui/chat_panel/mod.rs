@@ -37,7 +37,10 @@ impl AbcomApp {
         panel.show(ui, |ui| {
             let rows = self.chat_cache.rows.clone();
             let my_name = self.chat_cache.my_name.clone();
-            self.show_conversation_header(ui);
+            let header = self.show_conversation_header(ui);
+            if self.update_header_button(ui, header) {
+                self.restart_to_update(ctx);
+            }
 
             self.show_participants_window(ctx);
             self.show_rename_contact_modal(ctx);
@@ -460,8 +463,9 @@ impl AbcomApp {
         });
     }
 
-    /// Titre de la conversation, avec « N membres » en sous-titre pour un salon.
-    fn show_conversation_header(&self, ui: &mut egui::Ui) {
+    /// Titre de la conversation, avec « N membres » en sous-titre pour un salon ; renvoie la
+    /// zone de l'en-tête.
+    fn show_conversation_header(&self, ui: &mut egui::Ui) -> egui::Rect {
         let selected_conv: Option<String> = self.chat_cache.conversation().map(str::to_string);
 
         // Salon sélectionné : la clé porte l'identifiant, jamais le libellé.
@@ -490,7 +494,7 @@ impl AbcomApp {
             }
         });
 
-        ui.horizontal(|ui| {
+        let header = ui.horizontal(|ui| {
             ui.add_space(8.0);
             ui.vertical_centered(|ui| {
                 ui.heading(&conversation_title);
@@ -500,6 +504,7 @@ impl AbcomApp {
             });
         });
         ui.separator();
+        header.response.rect
     }
 
     /// Fenêtre des participants (instantané depuis le cache latéral).

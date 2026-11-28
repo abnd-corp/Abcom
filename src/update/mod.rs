@@ -75,6 +75,14 @@ impl UpdateHandle {
     pub fn set_enabled(&self, enabled: bool) {
         let _ = self.commands.send(Command::SetEnabled(enabled));
     }
+
+    /// État figé, pour les tests d'interface.
+    #[cfg(test)]
+    pub(crate) fn fixed(status: UpdateStatus) -> Self {
+        let (_, status) = watch::channel(status);
+        let (commands, _) = mpsc::unbounded_channel();
+        Self { status, commands }
+    }
 }
 
 /// Lance la recherche périodique ; `wake` réveille l'interface à chaque changement d'état.

@@ -59,29 +59,48 @@ fn colour_tray_and_badge_fit_the_requested_system_pixels() {
 }
 
 #[cfg(feature = "tray")]
+fn ids() -> (MenuId, MenuId, MenuId) {
+    (
+        MenuId::new("ouvrir"),
+        MenuId::new("quitter"),
+        MenuId::new("mettre-a-jour"),
+    )
+}
+
+#[cfg(feature = "tray")]
 #[test]
 fn menu_actions_are_routed_by_id() {
-    let open = MenuId::new("ouvrir");
-    let quit = MenuId::new("quitter");
+    let (open, quit, update) = ids();
+    let menu = MenuIds {
+        open: &open,
+        quit: &quit,
+        update: &update,
+    };
     assert_eq!(
-        action_for(RawEvent::Menu(open.clone()), &open, &quit),
+        action_for(RawEvent::Menu(open.clone()), &menu),
         Some(TrayAction::Open)
     );
     assert_eq!(
-        action_for(RawEvent::Menu(quit.clone()), &open, &quit),
+        action_for(RawEvent::Menu(quit.clone()), &menu),
         Some(TrayAction::Quit)
+    );
+    assert_eq!(
+        action_for(RawEvent::Menu(update.clone()), &menu),
+        Some(TrayAction::RestartToUpdate)
     );
 }
 
 #[cfg(feature = "tray")]
 #[test]
 fn unrelated_menu_events_are_ignored() {
+    let (open, quit, update) = ids();
+    let menu = MenuIds {
+        open: &open,
+        quit: &quit,
+        update: &update,
+    };
     assert_eq!(
-        action_for(
-            RawEvent::Menu(MenuId::new("autre")),
-            &MenuId::new("ouvrir"),
-            &MenuId::new("quitter")
-        ),
+        action_for(RawEvent::Menu(MenuId::new("autre")), &menu),
         None
     );
 }
@@ -89,14 +108,13 @@ fn unrelated_menu_events_are_ignored() {
 #[cfg(feature = "tray")]
 #[test]
 fn icon_activation_opens_the_window() {
-    assert_eq!(
-        action_for(
-            RawEvent::Click,
-            &MenuId::new("ouvrir"),
-            &MenuId::new("quitter")
-        ),
-        Some(TrayAction::Open)
-    );
+    let (open, quit, update) = ids();
+    let menu = MenuIds {
+        open: &open,
+        quit: &quit,
+        update: &update,
+    };
+    assert_eq!(action_for(RawEvent::Click, &menu), Some(TrayAction::Open));
 }
 
 #[cfg(not(feature = "tray"))]

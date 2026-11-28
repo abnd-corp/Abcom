@@ -1147,8 +1147,15 @@ impl eframe::App for AbcomApp {
                         self.really_quit = true;
                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     }
+                    tray::TrayAction::RestartToUpdate => self.restart_to_update(ctx),
                 }
             }
+        }
+        let update_label = self
+            .update_ready_version()
+            .map(|_| self.t(i18n::MAJ_BOUTON));
+        if let Some(t) = &mut self.tray {
+            t.set_update_ready(update_label);
         }
 
         // Croix / Cmd-W : cacher au lieu de quitter — uniquement si un tray

@@ -103,8 +103,13 @@ fn healthy_start_forgets_the_update_and_its_backups() {
     let pending = sandbox.install_current();
     assert_eq!(on_startup(&sandbox.data, &[]), Startup::Continue);
     assert!(db_backup_dir(&sandbox.data).join("abcom.db").is_file());
-    report_healthy(&sandbox.data);
+    assert_eq!(report_healthy(&sandbox.data), Some(current_version()));
     assert_eq!(read_pending(&sandbox.data), None);
+    assert_eq!(
+        report_healthy(&sandbox.data),
+        None,
+        "annoncée une seule fois"
+    );
     assert!(!pending.backup.exists());
     assert!(!db_backup_dir(&sandbox.data).exists());
     assert_eq!(Sandbox::read(&sandbox.target), "nouvelle");
@@ -136,6 +141,12 @@ fn repeated_failed_starts_roll_back_files_and_database() {
     );
     assert_eq!(read_pending(&sandbox.data), None);
     assert_eq!(failed_versions(&sandbox.data), vec![current_version()]);
+    assert_eq!(take_rollback_notice(&sandbox.data), Some(current_version()));
+    assert_eq!(
+        take_rollback_notice(&sandbox.data),
+        None,
+        "annoncé une seule fois"
+    );
 }
 
 #[test]
@@ -147,7 +158,7 @@ fn another_version_pending_is_left_to_the_running_backup() {
     install(&sandbox.kind(), &staged, &newer, &sandbox.data).unwrap();
     assert_eq!(on_startup(&sandbox.data, &[]), Startup::Continue);
     assert_eq!(read_pending(&sandbox.data).unwrap().failed_starts, 0);
-    report_healthy(&sandbox.data);
+    assert_eq!(report_healthy(&sandbox.data), None);
     assert!(read_pending(&sandbox.data).is_some());
 }
 

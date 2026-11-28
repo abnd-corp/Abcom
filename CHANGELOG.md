@@ -8,6 +8,9 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 ## [Non publié]
 
 ### Ajouté
+- Bouton discret « Redémarrer pour mettre à jour » à droite de l'en-tête de la conversation et dans le menu du tray, seulement quand une version attend ; message une fois la nouvelle version confirmée, ou après un retour arrière
+
+### Ajouté
 - Installation des mises à jour au même emplacement, sans droits administrateur ni alerte : la version courante devient une copie de secours cachée, la nouvelle s'ouvre au prochain lancement. « Redémarrer maintenant » laisse l'ancienne version superviser la nouvelle ; un échec ou deux démarrages ratés restaurent l'ancienne version et la base d'avant la mise à jour
 
 ### Ajouté

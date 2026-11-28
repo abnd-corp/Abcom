@@ -103,6 +103,43 @@ impl AbcomApp {
 }
 
 impl AbcomApp {
+    /// Version installée qu'un redémarrage ouvrirait, pour l'en-tête et le menu du tray.
+    pub(crate) fn update_ready_version(&self) -> Option<String> {
+        match self.update.as_ref()?.status() {
+            UpdateStatus::Ready { version, .. } => Some(version),
+            _ => None,
+        }
+    }
+
+    /// Bouton discret à droite de l'en-tête, comme celui de Zed, seulement quand une version
+    /// attend un redémarrage. Placé sans déplacer le titre centré ; vrai au clic.
+    pub(crate) fn update_header_button(&self, ui: &mut egui::Ui, header: egui::Rect) -> bool {
+        let Some(version) = self.update_ready_version() else {
+            return false;
+        };
+        let accent = super::theme::palette(ui).accent;
+        let button = egui::Button::new(
+            egui::RichText::new(self.t(i18n::MAJ_BOUTON))
+                .small()
+                .color(accent),
+        )
+        .fill(egui::Color32::TRANSPARENT)
+        .stroke(egui::Stroke::new(1.0, accent))
+        .corner_radius(10.0);
+        let size = egui::vec2(ui.spacing().interact_size.x * 3.6, 22.0);
+        let rect = egui::Rect::from_min_size(
+            egui::pos2(header.right() - size.x, header.center().y - size.y / 2.0),
+            size,
+        );
+        let tooltip = self
+            .t(i18n::MAJ_BOUTON_AIDE_MODELE)
+            .replace("{version}", &version);
+        ui.put(rect, button)
+            .on_hover_text(tooltip)
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .clicked()
+    }
+
     /// Après quelques secondes de fonctionnement, une version tout juste installée est confirmée.
     pub(crate) fn confirm_update_health(&mut self, ctx: &egui::Context) {
         let Some(due) = self.update_health_due else {
@@ -114,7 +151,19 @@ impl AbcomApp {
             return;
         }
         self.update_health_due = None;
-        crate::update::apply::report_healthy(&crate::config::data_dir());
+        let data_dir = crate::config::data_dir();
+        if let Some(version) = crate::update::apply::take_rollback_notice(&data_dir) {
+            let text = self
+                .t(i18n::MAJ_ANNULEE_MODELE)
+                .replace("{version}", &version.to_string());
+            self.notify(&text);
+        }
+        if let Some(version) = crate::update::apply::report_healthy(&data_dir) {
+            let text = self
+                .t(i18n::MAJ_FAITE_MODELE)
+                .replace("{version}", &version.to_string());
+            self.notify(&text);
+        }
     }
 
     /// « Redémarrer pour mettre à jour » : l'ancienne version supervise le lancement de la

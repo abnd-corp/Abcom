@@ -257,12 +257,11 @@ pub fn on_startup(data_dir: &Path, args: &[String]) -> Startup {
 }
 
 /// La nouvelle version a tenu : on oublie la mise à jour en attente et sa copie de secours.
-pub fn report_healthy(data_dir: &Path) {
-    let Some(pending) = read_pending(data_dir) else {
-        return;
-    };
+/// Renvoie la version confirmée, pour l'annoncer une fois.
+pub fn report_healthy(data_dir: &Path) -> Option<Version> {
+    let pending = read_pending(data_dir)?;
     if pending.version != current_version() {
-        return;
+        return None;
     }
     clear_pending(data_dir);
     // Sous Windows, le superviseur tourne peut-être encore depuis la copie : elle partira au
@@ -271,6 +270,19 @@ pub fn report_healthy(data_dir: &Path) {
     remove_any(&db_backup_dir(data_dir));
     super::stage::clean_other_versions(data_dir, None);
     tracing::info!(version = %pending.version, "mise à jour confirmée");
+    Some(pending.version)
+}
+
+fn rollback_notice_path(data_dir: &Path) -> PathBuf {
+    updates_dir(data_dir).join("rolled-back")
+}
+
+/// Version annulée par le dernier retour arrière, à annoncer une seule fois.
+pub fn take_rollback_notice(data_dir: &Path) -> Option<Version> {
+    let path = rollback_notice_path(data_dir);
+    let version = Version::parse(std::fs::read_to_string(&path).ok()?.trim()).ok();
+    let _ = std::fs::remove_file(path);
+    version
 }
 
 /// Restes d'une mise à jour terminée : copies de secours, fichiers entrants, versions refusées.
@@ -336,6 +348,7 @@ pub(crate) fn rollback(data_dir: &Path, pending: &Pending) -> Result<(), String>
         tracing::error!(%error, "base non restaurée après le retour arrière");
     }
     record_failed_version(data_dir, &pending.version);
+    let _ = std::fs::write(rollback_notice_path(data_dir), pending.version.to_string());
     clear_pending(data_dir);
     tracing::warn!(version = %pending.version, "mise à jour annulée, version précédente restaurée");
     Ok(())
