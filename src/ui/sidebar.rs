@@ -101,7 +101,7 @@ impl AbcomApp {
                     .unwrap_or(false);
                 let unread = unread_counts[idx];
 
-                let desired = egui::vec2(ui.available_width(), 56.0);
+                let desired = egui::vec2(ui.available_width(), row_height(ui, false));
                 let (rect, resp) = ui.allocate_exact_size(desired, egui::Sense::click());
                 resp.context_menu(|ui| self.conversation_menu(ui, Some(peer.username.clone())));
                 let visuals = ui.style().interact(&resp);
@@ -120,40 +120,34 @@ impl AbcomApp {
                 ui.painter()
                     .rect_stroke(rect, 8.0, stroke, egui::StrokeKind::Outside);
 
-                let dot_color = if peer.online {
+                let presence = if peer.online {
                     crate::ui::theme::palette(ui).success
                 } else {
                     crate::ui::theme::palette(ui).danger
                 };
-                ui.painter().circle_filled(
-                    egui::pos2(rect.left() + 10.0, rect.center().y),
-                    5.0,
-                    dot_color,
-                );
-
                 let display_name = display_names
                     .get(idx)
                     .cloned()
                     .unwrap_or_else(|| peer.username.clone());
-                let font_id = egui::TextStyle::Button.resolve(ui.style());
-                ui.painter().text(
-                    rect.left_center() + egui::vec2(24.0, 0.0),
-                    egui::Align2::LEFT_CENTER,
-                    &display_name,
-                    font_id,
-                    ui.visuals().text_color(),
-                );
-
-                paint_unread_badge(ui, rect, unread);
-
                 let is_pinned = peer_pinned.get(idx).copied().unwrap_or(false);
-                let pin_id = ui.scope_id().with(("pin_peer", &peer.username));
                 let pin_tip = if is_pinned {
                     self.t(i18n::DESEPINGLER)
                 } else {
                     self.t(i18n::EPINGLER_EN_HAUT)
                 };
-                let pin_resp = paint_pin_button(ui, rect, pin_id, is_pinned, pin_tip);
+                let pin = RowPin {
+                    id: ui.scope_id().with(("pin_peer", &peer.username)),
+                    pinned: is_pinned,
+                    tooltip: pin_tip,
+                };
+                let row = RowContent {
+                    title: &display_name,
+                    subtitle: None,
+                    presence: Some(presence),
+                    unread,
+                };
+                let pin_resp = paint_row(ui, rect, &row, Some(&pin), resp.hovered())
+                    .expect("épingle demandée");
                 if pin_resp.clicked() {
                     self.state.lock_safe().toggle_pinned(&peer.username);
                 } else if resp.clicked() {
@@ -230,7 +224,7 @@ impl AbcomApp {
         // entrée, avant les groupes eux-mêmes.
         let is_global = selected_conv.is_none();
         {
-            let desired = egui::vec2(ui.available_width(), 56.0);
+            let desired = egui::vec2(ui.available_width(), row_height(ui, false));
             let (rect, resp) = ui.allocate_exact_size(desired, egui::Sense::click());
             let visuals = ui.style().interact(&resp);
             let fill = if is_global {
@@ -246,14 +240,13 @@ impl AbcomApp {
             ui.painter().rect_filled(rect, 8.0, fill);
             ui.painter()
                 .rect_stroke(rect, 8.0, stroke, egui::StrokeKind::Outside);
-            let font_id = egui::TextStyle::Button.resolve(ui.style());
-            ui.painter().text(
-                rect.left_center() + egui::vec2(10.0, 0.0),
-                egui::Align2::LEFT_CENTER,
-                self.t(i18n::TOUS),
-                font_id,
-                ui.visuals().text_color(),
-            );
+            let row = RowContent {
+                title: self.t(i18n::TOUS),
+                subtitle: None,
+                presence: None,
+                unread: 0,
+            };
+            paint_row(ui, rect, &row, None, resp.hovered());
             resp.context_menu(|ui| self.conversation_menu(ui, None));
             if resp.clicked() {
                 self.switch_conversation(None);
@@ -269,7 +262,7 @@ impl AbcomApp {
                 // bas n'est qu'un libellé.
                 let conv_key = crate::app::AppState::group_conv_key(&group.id);
                 let is_selected = selected_conv.as_deref() == Some(conv_key.as_str());
-                let desired = egui::vec2(ui.available_width(), 56.0);
+                let desired = egui::vec2(ui.available_width(), row_height(ui, true));
                 let (rect, resp) = ui.allocate_exact_size(desired, egui::Sense::click());
                 resp.context_menu(|ui| self.conversation_menu(ui, Some(conv_key.clone())));
                 let visuals = ui.style().interact(&resp);
@@ -286,36 +279,32 @@ impl AbcomApp {
                 ui.painter().rect_filled(rect, 8.0, fill);
                 ui.painter()
                     .rect_stroke(rect, 8.0, stroke, egui::StrokeKind::Outside);
-                let font_id = egui::TextStyle::Button.resolve(ui.style());
-                ui.painter().text(
-                    rect.left_center() + egui::vec2(10.0, -9.0),
-                    egui::Align2::LEFT_CENTER,
-                    format!("#{}", group.name),
-                    font_id,
-                    ui.visuals().text_color(),
-                );
                 let n = group.members.len();
                 let members_label = if n > 1 {
                     format!("{} {}", n, self.t(i18n::MEMBRES_2))
                 } else {
                     format!("{} {}", n, self.t(i18n::MEMBRE))
                 };
-                ui.painter().text(
-                    rect.left_center() + egui::vec2(10.0, 9.0),
-                    egui::Align2::LEFT_CENTER,
-                    members_label,
-                    egui::TextStyle::Small.resolve(ui.style()),
-                    ui.visuals().weak_text_color(),
-                );
-                paint_unread_badge(ui, rect, group_unread.get(gidx).copied().unwrap_or(0));
+                let title = format!("#{}", group.name);
                 let is_pinned = group_pinned.get(gidx).copied().unwrap_or(false);
-                let pin_id = ui.scope_id().with(("pin_group", &conv_key));
                 let pin_tip = if is_pinned {
                     self.t(i18n::DESEPINGLER)
                 } else {
                     self.t(i18n::EPINGLER_EN_HAUT)
                 };
-                let pin_resp = paint_pin_button(ui, rect, pin_id, is_pinned, pin_tip);
+                let pin = RowPin {
+                    id: ui.scope_id().with(("pin_group", &conv_key)),
+                    pinned: is_pinned,
+                    tooltip: pin_tip,
+                };
+                let row = RowContent {
+                    title: &title,
+                    subtitle: Some(&members_label),
+                    presence: None,
+                    unread: group_unread.get(gidx).copied().unwrap_or(0),
+                };
+                let pin_resp = paint_row(ui, rect, &row, Some(&pin), resp.hovered())
+                    .expect("épingle demandée");
                 if pin_resp.clicked() {
                     self.state.lock_safe().toggle_pinned(&conv_key);
                 } else if resp.clicked() {
@@ -412,72 +401,205 @@ impl AbcomApp {
     }
 }
 
-/// Pastille rouge de messages non-lus, alignée à droite d'une ligne de la
-/// barre latérale (pairs et salons).
-fn paint_unread_badge(ui: &egui::Ui, rect: egui::Rect, unread: usize) {
-    if unread == 0 {
-        return;
-    }
-    let badge_text = if unread > 99 {
-        "99+".to_string()
+/// Marge intérieure verticale d'une ligne, et hauteur minimale (celle d'origine au réglage
+/// par défaut) : au-delà, la ligne grandit avec le texte et le zoom.
+const ROW_PADDING: f32 = 10.0;
+const MIN_ROW_HEIGHT: f32 = 56.0;
+
+/// Hauteur d'une ligne de conversation, déduite des polices.
+fn row_height(ui: &egui::Ui, with_subtitle: bool) -> f32 {
+    let title = ui.text_style_height(&egui::TextStyle::Button);
+    let subtitle = if with_subtitle {
+        ui.text_style_height(&egui::TextStyle::Small) + 2.0
     } else {
-        unread.to_string()
+        0.0
     };
-    let badge_size = 24.0;
-    let badge_rect = egui::Rect::from_min_size(
-        egui::pos2(
-            rect.right() - badge_size - 12.0,
-            rect.center().y - badge_size / 2.0,
-        ),
-        egui::vec2(badge_size, badge_size),
-    );
-    ui.painter().rect_filled(
-        badge_rect,
-        badge_size / 2.0,
-        crate::ui::theme::palette(ui).danger,
-    );
-    ui.painter().text(
-        badge_rect.center(),
-        egui::Align2::CENTER_CENTER,
-        badge_text,
-        egui::TextStyle::Body.resolve(ui.style()),
-        egui::Color32::WHITE,
-    );
+    (title + subtitle + 2.0 * ROW_PADDING).max(MIN_ROW_HEIGHT)
 }
 
-/// Bouton « épingler en tête de liste », en haut à droite d'une ligne de la
-/// barre latérale (pairs et salons) — n'empiète pas sur la pastille non-lus,
-/// centrée verticalement plus bas dans la même ligne.
-fn paint_pin_button(
-    ui: &egui::Ui,
-    row_rect: egui::Rect,
+/// Ce qu'affiche une ligne de conversation.
+struct RowContent<'a> {
+    title: &'a str,
+    /// Seconde ligne, plus petite et discrète.
+    subtitle: Option<&'a str>,
+    /// Pastille de présence à gauche (pairs).
+    presence: Option<egui::Color32>,
+    unread: usize,
+}
+
+/// Bouton « épingler en tête de liste ».
+struct RowPin<'a> {
     id: egui::Id,
-    is_pinned: bool,
-    tooltip: &str,
-) -> egui::Response {
-    let size = 16.0;
-    let pin_rect = egui::Rect::from_min_size(
-        egui::pos2(row_rect.right() - size - 6.0, row_rect.top() + 3.0),
-        egui::vec2(size, size),
+    pinned: bool,
+    tooltip: &'a str,
+}
+
+/// Texte, pastille de non-lus et épingle d'une ligne. À droite, côte à côte et centrées : la
+/// pastille (pilule à la taille du texte), puis l'épingle, visible si épinglée ou au survol.
+/// Les noms trop longs s'arrêtent avant elles, sur « … ». Renvoie la réponse de l'épingle.
+fn paint_row(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    row: &RowContent,
+    pin: Option<&RowPin>,
+    row_hovered: bool,
+) -> Option<egui::Response> {
+    let palette = crate::ui::theme::palette(ui);
+    let badge = (row.unread > 0).then(|| {
+        let text = if row.unread > 99 {
+            "99+".to_string()
+        } else {
+            row.unread.to_string()
+        };
+        let font = egui::TextStyle::Small.resolve(ui.style());
+        let galley = ui
+            .painter()
+            .layout_no_wrap(text, font.clone(), egui::Color32::WHITE);
+        let height = (galley.size().y + font.size * 0.4).round();
+        let size = egui::vec2((galley.size().x + font.size * 0.9).max(height), height);
+        (galley, size)
+    });
+    let pin_size = ui.text_style_height(&egui::TextStyle::Small) * 1.3;
+    // L'épingle n'occupe de place que visible ; sa zone de clic existe toujours.
+    let pin_visible = pin.is_some_and(|pin| pin.pinned) || (pin.is_some() && row_hovered);
+    let layout = trailing_layout(
+        rect,
+        badge.as_ref().map(|(_, size)| *size),
+        pin.map(|_| (pin_size, pin_visible)),
     );
-    let resp = ui
-        .interact(pin_rect, id, egui::Sense::click())
-        .on_hover_text(tooltip);
-    let color = if is_pinned {
-        crate::ui::theme::palette(ui).accent_soft
-    } else if resp.hovered() {
-        ui.visuals().text_color()
-    } else {
-        ui.visuals().weak_text_color()
-    };
-    ui.painter().text(
-        pin_rect.center(),
-        egui::Align2::CENTER_CENTER,
-        "📌",
-        egui::TextStyle::Small.resolve(ui.style()),
-        color,
+    if let (Some((galley, _)), Some(badge_rect)) = (badge, layout.badge) {
+        let radius = badge_rect.height() / 2.0;
+        ui.painter().rect_filled(badge_rect, radius, palette.danger);
+        ui.painter().galley(
+            badge_rect.center() - galley.size() / 2.0,
+            galley,
+            egui::Color32::WHITE,
+        );
+    }
+
+    let pin_response = pin.zip(layout.pin).map(|(pin, pin_rect)| {
+        let response = ui
+            .interact(pin_rect, pin.id, egui::Sense::click())
+            .on_hover_text(pin.tooltip);
+        if pin_visible || response.hovered() {
+            let color = if pin.pinned {
+                palette.accent_soft
+            } else if response.hovered() {
+                ui.visuals().text_color()
+            } else {
+                ui.visuals().weak_text_color()
+            };
+            ui.painter().text(
+                pin_rect.center(),
+                egui::Align2::CENTER_CENTER,
+                "📌",
+                egui::TextStyle::Small.resolve(ui.style()),
+                color,
+            );
+        }
+        response
+    });
+    let right = layout.text_right;
+
+    let mut left = rect.left() + 10.0;
+    if let Some(color) = row.presence {
+        ui.painter()
+            .circle_filled(egui::pos2(left, rect.center().y), 5.0, color);
+        left += 14.0;
+    }
+    let width = (right - left).max(0.0);
+    let title = elided(
+        ui,
+        row.title,
+        egui::TextStyle::Button,
+        ui.visuals().text_color(),
+        width,
     );
-    resp
+    let subtitle = row.subtitle.map(|text| {
+        elided(
+            ui,
+            text,
+            egui::TextStyle::Small,
+            ui.visuals().weak_text_color(),
+            width,
+        )
+    });
+    let spacing = 2.0;
+    let total = title.size().y + subtitle.as_ref().map_or(0.0, |g| g.size().y + spacing);
+    let mut y = rect.center().y - total / 2.0;
+    let title_height = title.size().y;
+    ui.painter()
+        .galley(egui::pos2(left, y), title, ui.visuals().text_color());
+    if let Some(subtitle) = subtitle {
+        y += title_height + spacing;
+        ui.painter().galley(
+            egui::pos2(left, y),
+            subtitle,
+            ui.visuals().weak_text_color(),
+        );
+    }
+    pin_response
+}
+
+/// Emplacements à droite d'une ligne : pastille contre le bord, épingle à sa gauche.
+#[derive(Debug, PartialEq)]
+struct TrailingLayout {
+    badge: Option<egui::Rect>,
+    pin: Option<egui::Rect>,
+    /// Le texte s'arrête ici.
+    text_right: f32,
+}
+
+/// `pin` : côté du carré de l'épingle, et si elle est visible (sinon, sa zone de clic ne
+/// retire rien au texte).
+fn trailing_layout(
+    rect: egui::Rect,
+    badge: Option<egui::Vec2>,
+    pin: Option<(f32, bool)>,
+) -> TrailingLayout {
+    const MARGIN: f32 = 10.0;
+    const GAP: f32 = 6.0;
+    let mut right = rect.right() - MARGIN;
+    let badge = badge.map(|size| {
+        let badge = egui::Rect::from_min_size(
+            egui::pos2(right - size.x, rect.center().y - size.y / 2.0),
+            size,
+        );
+        right = badge.left() - GAP;
+        badge
+    });
+    let mut text_right = right;
+    let pin = pin.map(|(size, visible)| {
+        let pin = egui::Rect::from_min_size(
+            egui::pos2(right - size, rect.center().y - size / 2.0),
+            egui::vec2(size, size),
+        );
+        if visible {
+            text_right = pin.left() - GAP;
+        }
+        pin
+    });
+    TrailingLayout {
+        badge,
+        pin,
+        text_right,
+    }
+}
+
+/// Texte sur une ligne, coupé sur « … » à la largeur donnée.
+fn elided(
+    ui: &egui::Ui,
+    text: &str,
+    style: egui::TextStyle,
+    color: egui::Color32,
+    width: f32,
+) -> std::sync::Arc<egui::Galley> {
+    let mut job = egui::text::LayoutJob::single_section(
+        text.to_string(),
+        egui::TextFormat::simple(style.resolve(ui.style()), color),
+    );
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width);
+    ui.painter().layout_job(job)
 }
 
 /// Bouton « engrenage » peint (rendu fiable, sans dépendre d'un glyphe emoji).
@@ -503,3 +625,7 @@ fn gear_button(ui: &mut egui::Ui) -> egui::Response {
     }
     resp
 }
+
+#[cfg(test)]
+#[path = "../tests/test_ui_sidebar.rs"]
+mod tests;

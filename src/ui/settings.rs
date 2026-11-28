@@ -353,9 +353,12 @@ impl AbcomApp {
         }
         // L'essai ignore l'état de la fenêtre : il vérifie l'autorisation donnée par le système.
         if send_test {
+            // Un clic sur l'essai ramène simplement sur la conversation affichée.
+            let shown = self.state.lock_safe().selected_conversation.clone();
             crate::platform::attention::show_notification(
                 "Abcom".to_string(),
                 self.t(i18n::NOTIF_ESSAI_TEXTE).to_string(),
+                shown,
             );
             if self.notifications.sound {
                 super::sound::play_notification_sound();

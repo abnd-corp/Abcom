@@ -13,7 +13,9 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 - La fenêtre clignote dans la barre des tâches (rebond dans le Dock sous macOS) à l'arrivée d'un message quand elle est au second plan ou réduite
 
 ### Corrigé
-- Les notifications système portent le nom et l'icône d'Abcom : macOS les attribuait au Finder, Windows à PowerShell
+- Notifications système sous macOS : l'ancienne API (`NSUserNotification`) ne délivrait plus rien sur les macOS récents ; Abcom passe par `UserNotifications`, demande l'autorisation au premier lancement et affiche ses notifications sous son nom. Windows les attribuait à PowerShell
+- Un clic sur une notification système ouvre sa conversation
+- Pastilles de non-lus lisibles quel que soit le zoom ou la taille du texte : pilule à la taille du texte dans la barre latérale, sans chevauchement avec l'épingle, noms longs coupés sur « … » ; disque rouge quatre fois plus grand dans le tray, en couleur sous macOS
 - Une fenêtre ouverte mais derrière une autre application affiche aussi les notifications système ; seules la fenêtre repliée ou réduite le faisaient
 - Les sourdines et l'activation du son sont conservées au redémarrage
 

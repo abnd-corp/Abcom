@@ -1,8 +1,13 @@
 //! Signaux hors de la fenêtre : notifications système au nom d'Abcom et pastille de non-lus
 //! sur l'icône de l'application (Dock macOS, barre des tâches Windows, lanceurs Linux).
 
-/// Identifiant de l'application : bundle macOS, AppUserModelID Windows.
-#[cfg(any(target_os = "macos", windows))]
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
+
+use crate::util::MutexExt;
+
+/// Identifiant de l'application : AppUserModelID Windows (le bundle macOS porte le même).
+#[cfg(windows)]
 pub(crate) const APP_ID: &str = "corp.abnd.abcom";
 
 /// Au-delà, la pastille affiche « 99+ » : un compteur plus long déborde du Dock.
@@ -38,21 +43,31 @@ pub(crate) fn badge_dot_rgba(size: u32) -> Vec<u8> {
     pixels
 }
 
-/// À appeler une fois au démarrage, avant la première notification : sans cela, macOS les
-/// attribue au Finder et Windows à PowerShell.
-pub(crate) fn init_notification_identity(data_dir: &std::path::Path) {
+/// Conversation d'une notification système : `None` désigne « Tous ».
+pub(crate) type Conversation = Option<String>;
+
+/// Conversations des notifications affichées, par identifiant, pour ouvrir la bonne au clic.
+static TARGETS: Mutex<Vec<(String, Conversation)>> = Mutex::new(Vec::new());
+/// Conversation d'une notification cliquée, en attente de l'interface.
+static CLICKED: Mutex<Option<Conversation>> = Mutex::new(None);
+/// Réveil de l'interface au clic sur une notification.
+static UI: OnceLock<crate::platform::notify::UiContext> = OnceLock::new();
+/// Au-delà, les plus anciennes notifications ne mènent plus nulle part : le système les a
+/// retirées depuis longtemps.
+const MAX_TARGETS: usize = 64;
+
+/// À appeler une fois au démarrage, sur le thread principal, avant la première notification :
+/// nom et icône d'Abcom (et non ceux de PowerShell), autorisation macOS, clic vers la
+/// conversation.
+pub(crate) fn init_notifications(
+    ui: crate::platform::notify::UiContext,
+    data_dir: &std::path::Path,
+) {
+    let _ = UI.set(ui);
     #[cfg(target_os = "macos")]
     {
         let _ = data_dir;
-        // L'app Abcom connue du système (ce bundle, ou celle installée quand on lance un build
-        // de développement) ; à défaut, l'identité par défaut du système.
-        let bundle = notify_rust::get_bundle_identifier_or_default("Abcom");
-        if bundle != APP_ID {
-            tracing::debug!(%bundle, "aucune app Abcom connue : notifications au nom du système");
-        }
-        if let Err(error) = notify_rust::set_application(&bundle) {
-            tracing::warn!(%error, "identité des notifications macOS");
-        }
+        macos::init_notifications();
     }
     #[cfg(windows)]
     if let Err(error) = windows::register_app_user_model_id(data_dir) {
@@ -62,30 +77,91 @@ pub(crate) fn init_notification_identity(data_dir: &std::path::Path) {
     let _ = data_dir;
 }
 
-/// Notification système, envoyée d'un thread détaché : l'appel peut bloquer selon l'OS.
+/// Conversation de la dernière notification cliquée, une seule fois.
+pub(crate) fn take_clicked_conversation() -> Option<Conversation> {
+    CLICKED.lock_safe().take()
+}
+
+/// Identifiant unique d'une notification, retenu avec sa conversation.
+fn remember_target(conversation: Conversation) -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let id = format!(
+        "abcom-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    );
+    let mut targets = TARGETS.lock_safe();
+    if targets.len() >= MAX_TARGETS {
+        targets.remove(0);
+    }
+    targets.push((id.clone(), conversation));
+    id
+}
+
+/// Clic sur une notification : l'interface ouvrira sa conversation.
+#[cfg_attr(windows, allow(dead_code))]
+fn notification_clicked(id: &str) {
+    let conversation = TARGETS
+        .lock_safe()
+        .iter()
+        .find(|(known, _)| known == id)
+        .map(|(_, conversation)| conversation.clone());
+    let Some(conversation) = conversation else {
+        return;
+    };
+    *CLICKED.lock_safe() = Some(conversation);
+    if let Some(ctx) = UI.get().and_then(|ui| ui.get()) {
+        ctx.request_repaint();
+    }
+    crate::platform::tray::wake_native_event_loop();
+}
+
+/// Notification système, envoyée d'un fil détaché : l'appel peut bloquer selon l'OS.
 /// Silencieuse partout : le son d'Abcom est réglé à part et joué par l'application.
-pub(crate) fn show_notification(summary: String, body: String) {
-    let spawned = std::thread::Builder::new()
-        .name("abcom-notify".into())
-        .spawn(move || {
-            let mut notification = notify_rust::Notification::new();
-            notification.appname("Abcom").summary(&summary).body(&body);
-            #[cfg(windows)]
-            notification.app_id(APP_ID);
-            #[cfg(all(unix, not(target_os = "macos")))]
-            {
-                let id = super::icons::desktop_app_id(super::in_flatpak());
-                notification
-                    .icon(id)
-                    .hint(notify_rust::Hint::DesktopEntry(id.to_string()))
-                    .hint(notify_rust::Hint::SuppressSound(true));
+pub(crate) fn show_notification(summary: String, body: String, conversation: Conversation) {
+    let id = remember_target(conversation);
+    #[cfg(target_os = "macos")]
+    macos::show(&id, &summary, &body);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let spawned = std::thread::Builder::new()
+            .name("abcom-notify".into())
+            .spawn(move || show_with_notify_rust(&id, &summary, &body));
+        if let Err(error) = spawned {
+            tracing::warn!(%error, "fil de notification non créé");
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn show_with_notify_rust(id: &str, summary: &str, body: &str) {
+    let mut notification = notify_rust::Notification::new();
+    notification.appname("Abcom").summary(summary).body(body);
+    #[cfg(windows)]
+    {
+        let _ = id;
+        notification.app_id(APP_ID);
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let desktop = super::icons::desktop_app_id(super::in_flatpak());
+        notification
+            .icon(desktop)
+            .hint(notify_rust::Hint::DesktopEntry(desktop.to_string()))
+            .hint(notify_rust::Hint::SuppressSound(true))
+            // Action par défaut : un clic sur la bulle ouvre la conversation.
+            .action("default", "Abcom");
+    }
+    match notification.show() {
+        #[cfg(all(unix, not(target_os = "macos")))]
+        Ok(handle) => handle.wait_for_action(|action| {
+            if action == "default" {
+                notification_clicked(id);
             }
-            if let Err(error) = notification.show() {
-                tracing::warn!(%error, "notification système non affichée");
-            }
-        });
-    if let Err(error) = spawned {
-        tracing::warn!(%error, "fil de notification non créé");
+        }),
+        #[cfg(windows)]
+        Ok(_) => {}
+        Err(error) => tracing::warn!(%error, "notification système non affichée"),
     }
 }
 
@@ -138,8 +214,114 @@ impl AppBadge {
 
 #[cfg(target_os = "macos")]
 mod macos {
+    use block2::RcBlock;
+    use objc2::rc::Retained;
+    use objc2::runtime::{Bool, ProtocolObject};
+    use objc2::{define_class, msg_send, AllocAnyThread};
     use objc2_app_kit::NSApplication;
-    use objc2_foundation::{MainThreadMarker, NSString};
+    use objc2_foundation::{
+        MainThreadMarker, NSBundle, NSError, NSObject, NSObjectProtocol, NSString,
+    };
+    use objc2_user_notifications::{
+        UNAuthorizationOptions, UNMutableNotificationContent, UNNotification,
+        UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationResponse,
+        UNUserNotificationCenter, UNUserNotificationCenterDelegate,
+    };
+
+    define_class!(
+        // SAFETY : NSObject n'impose rien aux sous-classes ; pas de `Drop`.
+        #[unsafe(super(NSObject))]
+        #[name = "AbcomNotificationDelegate"]
+        struct NotificationDelegate;
+
+        unsafe impl NSObjectProtocol for NotificationDelegate {}
+
+        // SAFETY : signatures conformes au protocole UNUserNotificationCenterDelegate.
+        unsafe impl UNUserNotificationCenterDelegate for NotificationDelegate {
+            /// Abcom au premier plan (notification d'essai) : bannière quand même, sans son.
+            #[unsafe(method(userNotificationCenter:willPresentNotification:withCompletionHandler:))]
+            fn will_present(
+                &self,
+                _center: &UNUserNotificationCenter,
+                _notification: &UNNotification,
+                handler: &block2::DynBlock<dyn Fn(UNNotificationPresentationOptions)>,
+            ) {
+                handler.call((UNNotificationPresentationOptions::Banner
+                    | UNNotificationPresentationOptions::List,));
+            }
+
+            /// Clic sur la notification : ouvrir sa conversation.
+            #[unsafe(method(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:))]
+            fn did_receive(
+                &self,
+                _center: &UNUserNotificationCenter,
+                response: &UNNotificationResponse,
+                handler: &block2::DynBlock<dyn Fn()>,
+            ) {
+                let id = response.notification().request().identifier().to_string();
+                super::notification_clicked(&id);
+                handler.call(());
+            }
+        }
+    );
+
+    /// Le centre de notifications exige un bundle (`Abcom.app`) : un binaire nu le ferait
+    /// lever une exception.
+    fn center() -> Option<Retained<UNUserNotificationCenter>> {
+        NSBundle::mainBundle().bundleIdentifier()?;
+        Some(UNUserNotificationCenter::currentNotificationCenter())
+    }
+
+    pub(super) fn init_notifications() {
+        let Some(center) = center() else {
+            tracing::warn!("hors d'un bundle .app : pas de notification système sous macOS");
+            return;
+        };
+        // SAFETY : objet neuf ; `init` de NSObject.
+        let delegate: Retained<NotificationDelegate> =
+            unsafe { msg_send![NotificationDelegate::alloc(), init] };
+        center.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+        // Le centre ne garde qu'une référence faible : le délégué vit autant que l'application.
+        std::mem::forget(delegate);
+        let done = RcBlock::new(|granted: Bool, error: *mut NSError| {
+            if granted.as_bool() {
+                tracing::info!("notifications macOS autorisées");
+            } else {
+                // SAFETY : pointeur nul ou NSError valide fourni par le système.
+                let reason =
+                    unsafe { error.as_ref() }.map(|e| e.localizedDescription().to_string());
+                tracing::warn!(
+                    ?reason,
+                    "notifications macOS refusées dans Réglages Système"
+                );
+            }
+        });
+        center.requestAuthorizationWithOptions_completionHandler(
+            UNAuthorizationOptions::Alert | UNAuthorizationOptions::Badge,
+            &done,
+        );
+    }
+
+    pub(super) fn show(id: &str, title: &str, body: &str) {
+        let Some(center) = center() else {
+            return;
+        };
+        let content = UNMutableNotificationContent::new();
+        content.setTitle(&NSString::from_str(title));
+        content.setBody(&NSString::from_str(body));
+        let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
+            &NSString::from_str(id),
+            &content,
+            None,
+        );
+        let done = RcBlock::new(|error: *mut NSError| {
+            // SAFETY : pointeur nul ou NSError valide fourni par le système.
+            if let Some(error) = unsafe { error.as_ref() } {
+                tracing::warn!(erreur = %error.localizedDescription(), "notification non affichée");
+            }
+        });
+        center.addNotificationRequest_withCompletionHandler(&request, Some(&done));
+    }
 
     pub(super) fn set_dock_badge(label: Option<&str>) {
         let Some(mtm) = MainThreadMarker::new() else {

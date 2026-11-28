@@ -24,3 +24,28 @@ fn badge_dot_is_an_opaque_disc_with_a_transparent_outside() {
         .iter()
         .all(|p| p[..3] == [229, 72, 77]));
 }
+
+/// Un seul test : la table des notifications est globale au processus.
+#[test]
+fn clicking_a_notification_opens_its_conversation_once() {
+    let private = remember_target(Some("bob".to_string()));
+    let everyone = remember_target(None);
+    assert_ne!(private, everyone, "identifiants uniques");
+
+    notification_clicked(&private);
+    assert_eq!(take_clicked_conversation(), Some(Some("bob".to_string())));
+    assert_eq!(take_clicked_conversation(), None, "une seule fois");
+
+    notification_clicked(&everyone);
+    assert_eq!(take_clicked_conversation(), Some(None), "« Tous »");
+
+    notification_clicked("inconnue");
+    assert_eq!(take_clicked_conversation(), None);
+
+    // Seules les notifications récentes mènent encore à leur conversation.
+    for _ in 0..MAX_TARGETS {
+        remember_target(Some("récente".to_string()));
+    }
+    notification_clicked(&private);
+    assert_eq!(take_clicked_conversation(), None);
+}

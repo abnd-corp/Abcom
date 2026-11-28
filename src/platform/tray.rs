@@ -131,7 +131,7 @@ pub(crate) fn install_event_handlers(ui_ctx: crate::platform::notify::UiContext)
 /// dans tous les états de la fenêtre (voir `win::wake_event_loop`). Sans effet
 /// hors Windows, où le problème n'a pas été observé.
 #[cfg(feature = "tray")]
-fn wake_native_event_loop() {
+pub(crate) fn wake_native_event_loop() {
     #[cfg(windows)]
     win::wake_event_loop();
 }
@@ -142,10 +142,14 @@ pub(crate) struct Tray {
     #[allow(dead_code)]
     icon: TrayIcon,
     normal: Icon,
+    /// Hors macOS, où la pastille est dessinée selon la barre des menus.
+    #[cfg(not(target_os = "macos"))]
     badge: Icon,
     open_id: MenuId,
     quit_id: MenuId,
     badge_shown: bool,
+    /// Barre des menus sombre au dernier dessin de la pastille (macOS).
+    badge_dark: bool,
     #[cfg(windows)]
     pixel_size: u32,
 }
@@ -159,6 +163,8 @@ impl Tray {
     pub(crate) fn new(open_label: &str, quit_label: &str) -> Option<Self> {
         let pixel_size = tray_pixel_size();
         let (normal, badge) = build_icons(pixel_size)?;
+        #[cfg(target_os = "macos")]
+        let _ = badge;
 
         let menu = Menu::new();
         let open_item = MenuItem::new(open_label, true, None);
@@ -185,14 +191,16 @@ impl Tray {
 
         let icon = builder.build().ok()?;
         #[cfg(target_os = "macos")]
-        configure_macos_image(&icon);
+        configure_macos_image(&icon, true);
         Some(Self {
             icon,
             normal,
+            #[cfg(not(target_os = "macos"))]
             badge,
             open_id,
             quit_id,
             badge_shown: false,
+            badge_dark: false,
             #[cfg(windows)]
             pixel_size,
         })
@@ -228,28 +236,41 @@ impl Tray {
         let resized = self.refresh_pixel_size(pixel_size);
         #[cfg(not(windows))]
         let resized = false;
-        if unread == self.badge_shown && !resized {
+        #[cfg(target_os = "macos")]
+        let dark = unread && menu_bar_is_dark(&self.icon);
+        #[cfg(not(target_os = "macos"))]
+        let dark = false;
+        if unread == self.badge_shown && dark == self.badge_dark && !resized {
             return;
         }
-        let icon = if unread {
+        // macOS : template monochrome au repos, icône colorée avec pastille rouge sinon.
+        #[cfg(target_os = "macos")]
+        let result = if unread {
+            match macos_unread_image(dark)
+                .and_then(|image| Icon::from_rgba(image.into_raw(), 36, 36).ok())
+            {
+                Some(icon) => self.icon.set_icon(Some(icon)),
+                None => return,
+            }
+        } else {
+            self.icon.set_icon_templated(Some(self.normal.clone()))
+        };
+        #[cfg(not(target_os = "macos"))]
+        let result = self.icon.set_icon(Some(if unread {
             self.badge.clone()
         } else {
             self.normal.clone()
-        };
-        // Une mise à jour ordinaire perdrait le statut template sur macOS.
-        #[cfg(target_os = "macos")]
-        let result = self.icon.set_icon_templated(Some(icon));
-        #[cfg(not(target_os = "macos"))]
-        let result = self.icon.set_icon(Some(icon));
+        }));
         match result {
             Ok(()) => {
                 self.badge_shown = unread;
+                self.badge_dark = dark;
                 #[cfg(windows)]
                 if resized {
                     self.pixel_size = pixel_size;
                 }
                 #[cfg(target_os = "macos")]
-                configure_macos_image(&self.icon);
+                configure_macos_image(&self.icon, !unread);
             }
             Err(error) => tracing::warn!(%error, "mise à jour du badge tray impossible"),
         }
@@ -273,7 +294,7 @@ impl Tray {
 const MACOS_TRAY_POINTS: f64 = 18.0;
 
 #[cfg(all(feature = "tray", target_os = "macos"))]
-pub(crate) fn configure_macos_image(icon: &TrayIcon) {
+pub(crate) fn configure_macos_image(icon: &TrayIcon, template: bool) {
     use objc2_foundation::NSCopying;
     let Some(mtm) = objc2_foundation::MainThreadMarker::new() else {
         return;
@@ -287,7 +308,7 @@ pub(crate) fn configure_macos_image(icon: &TrayIcon) {
                     MACOS_TRAY_POINTS,
                     MACOS_TRAY_POINTS,
                 ));
-                image.setTemplate(true);
+                image.setTemplate(template);
                 button.setImage(Some(&image));
                 item.setLength(objc2_app_kit::NSSquareStatusItemLength);
                 debug_assert_eq!(image.size().width, MACOS_TRAY_POINTS);
@@ -295,7 +316,27 @@ pub(crate) fn configure_macos_image(icon: &TrayIcon) {
             }
         }
     }
-    debug_assert!(icon.icon_is_template());
+    debug_assert_eq!(icon.icon_is_template(), template);
+}
+
+/// Couleur du texte de la barre des menus : elle suit le fond d'écran, pas seulement le mode
+/// sombre du système, d'où la lecture sur le bouton lui-même.
+#[cfg(all(feature = "tray", target_os = "macos"))]
+fn menu_bar_is_dark(icon: &TrayIcon) -> bool {
+    use objc2_app_kit::NSAppearanceCustomization;
+    let Some(mtm) = objc2_foundation::MainThreadMarker::new() else {
+        return true;
+    };
+    icon.ns_status_item()
+        .and_then(|item| item.button(mtm))
+        .map(|button| {
+            button
+                .effectiveAppearance()
+                .name()
+                .to_string()
+                .contains("Dark")
+        })
+        .unwrap_or(true)
 }
 
 #[cfg(all(feature = "tray", target_os = "macos"))]
@@ -333,6 +374,9 @@ pub(crate) fn install_event_handlers(_ui_ctx: crate::platform::notify::UiContext
 
 #[cfg(not(feature = "tray"))]
 pub(crate) struct Tray;
+
+#[cfg(not(feature = "tray"))]
+pub(crate) fn wake_native_event_loop() {}
 
 #[cfg(not(feature = "tray"))]
 impl Tray {
@@ -541,25 +585,52 @@ pub(crate) fn tray_images(
         )
         .to_rgba8();
     let mut badged = normal.clone();
-    let r = (pixel_size as i32 * 5 / 64).max(2);
-    let gap = (pixel_size as i32 / 32).max(1);
-    let (cx, cy) = (pixel_size as i32 - r - gap - 1, r + gap);
-    let color = if templated {
-        [0, 0, 0, 255]
-    } else {
-        [255, 138, 96, 255]
-    };
-    for y in 0..normal.height() as i32 {
-        for x in 0..normal.width() as i32 {
-            let (dx, dy) = (x - cx, y - cy);
-            if dx * dx + dy * dy <= r * r {
-                badged.put_pixel(x as u32, y as u32, image::Rgba(color));
-            } else if dx * dx + dy * dy <= (r + gap) * (r + gap) {
-                badged.put_pixel(x as u32, y as u32, image::Rgba([0, 0, 0, 0]));
-            }
+    // Un template n'a qu'une couleur : sa pastille reste noire (macOS affiche alors l'icône
+    // colorée de `macos_unread_image`). Ailleurs, le rouge des pastilles.
+    let color = if templated { [0, 0, 0] } else { BADGE_RED };
+    paint_badge_dot(&mut badged, color);
+    Some((normal, badged))
+}
+
+/// Rouge des pastilles de non-lus, le même que sur le Dock et la barre des tâches.
+#[cfg(feature = "tray")]
+pub(crate) const BADGE_RED: [u8; 3] = [229, 72, 77];
+
+/// Pastille ronde en haut à droite, un tiers de l'icône, détachée du logo par un liseré
+/// transparent et lissée sur son bord.
+#[cfg(feature = "tray")]
+fn paint_badge_dot(image: &mut image::RgbaImage, color: [u8; 3]) {
+    let size = image.width() as f32;
+    let radius = (size * 0.21).max(3.0);
+    let ring = (size / 18.0).max(1.0);
+    let center = (size - radius - 0.5, radius + 0.5);
+    for (x, y, pixel) in image.enumerate_pixels_mut() {
+        let dx = x as f32 + 0.5 - center.0;
+        let dy = y as f32 + 0.5 - center.1;
+        let distance = (dx * dx + dy * dy).sqrt();
+        let inside = (radius - distance + 0.5).clamp(0.0, 1.0);
+        let in_ring = (radius + ring - distance + 0.5).clamp(0.0, 1.0);
+        if inside > 0.0 {
+            *pixel = image::Rgba([color[0], color[1], color[2], (inside * 255.0) as u8]);
+        } else if in_ring > 0.0 {
+            pixel[3] = (pixel[3] as f32 * (1.0 - in_ring)) as u8;
         }
     }
-    Some((normal, badged))
+}
+
+/// Barre des menus macOS avec non-lus : un template ne peut pas être rouge, donc une icône
+/// colorée — logo de la couleur du texte de la barre (clair ou sombre) et pastille rouge.
+#[cfg(feature = "tray")]
+pub(crate) fn macos_unread_image(dark_menu_bar: bool) -> Option<image::RgbaImage> {
+    let (mut image, _) = tray_images(true, 36)?;
+    let ink = if dark_menu_bar { 255 } else { 0 };
+    for pixel in image.pixels_mut() {
+        pixel[0] = ink;
+        pixel[1] = ink;
+        pixel[2] = ink;
+    }
+    paint_badge_dot(&mut image, BADGE_RED);
+    Some(image)
 }
 
 #[cfg(feature = "tray")]

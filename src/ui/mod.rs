@@ -1090,10 +1090,13 @@ impl AbcomApp {
     }
 
     /// Notification système, son et clignotement d'un événement entrant, selon les réglages.
+    /// `conversation` est celle qu'ouvre un clic sur la notification ; l'appelant, qui tient
+    /// déjà l'état, dit si elle est celle affichée.
     pub(crate) fn alert(
         &mut self,
         summary: String,
         body: String,
+        conversation: Option<String>,
         conversation_open: bool,
         muted: bool,
     ) {
@@ -1104,7 +1107,7 @@ impl AbcomApp {
             muted,
         );
         if alert.system {
-            crate::platform::attention::show_notification(summary, body);
+            crate::platform::attention::show_notification(summary, body, conversation);
         }
         if alert.sound {
             sound::play_notification_sound();
@@ -1227,6 +1230,11 @@ impl eframe::App for AbcomApp {
             ));
         }
         self.refresh_unread_badges();
+        // Clic sur une notification système : la fenêtre revient sur sa conversation.
+        if let Some(conversation) = crate::platform::attention::take_clicked_conversation() {
+            self.show_from_tray(ctx);
+            self.switch_conversation(conversation);
+        }
 
         // Le backend graphique a tenu : la session compte comme saine, plus
         // rien à contourner au prochain lancement (cf.
@@ -1723,8 +1731,8 @@ pub fn run(
     tray::install_event_handlers(ui_ctx.clone());
     // Wayland : l'icône de fenêtre vient de l'entrée de menu dont le nom est l'app_id.
     crate::platform::desktop_entry::ensure();
-    // Notifications au nom d'Abcom plutôt que du Finder ou de PowerShell.
-    crate::platform::attention::init_notification_identity(&crate::config::data_dir());
+    // Notifications au nom d'Abcom, autorisation macOS, clic vers la conversation.
+    crate::platform::attention::init_notifications(ui_ctx.clone(), &crate::config::data_dir());
 
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Abcom")

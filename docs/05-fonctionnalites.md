@@ -115,7 +115,9 @@ Tout se règle dans Paramètres → Notifications ; chaque signal est actif par 
 - Fenêtre au second plan ou réduite : la fenêtre **attire l'attention**, clignotement dans la barre des tâches (Windows, Linux) ou rebond de l'icône dans le Dock (macOS).
 - **Pastille** du nombre de non-lus sur l'icône de l'application : Dock (macOS), surimpression rouge sur le bouton de la barre des tâches (Windows), compteur des lanceurs compatibles (KDE Plasma, Ubuntu Dock, Dash to Dock), et pastille du tray. Compteurs par conversation dans la barre latérale, remis à zéro à l'ouverture.
 - Sourdine par conversation (privée, salon ou « Tous ») par clic droit, conservée au redémarrage : ni son, ni notification, ni clignotement.
-- « Envoyer une notification d'essai » vérifie que le système autorise les notifications d'Abcom.
+- Un clic sur une notification système ramène la fenêtre sur sa conversation, comme Discord ou WhatsApp.
+- « Envoyer une notification d'essai » vérifie que le système autorise les notifications d'Abcom. Sous macOS, l'autorisation est demandée au premier lancement (Réglages Système → Notifications → Abcom pour la modifier) et n'existe que pour l'app empaquetée (`Abcom.app`) : `make run2` lance donc de vrais bundles.
+- Pastilles lisibles à toutes les échelles : dans la barre latérale, une pilule à la taille du texte, à côté de l'épingle (visible si la conversation est épinglée ou survolée) ; dans le tray, un disque rouge d'environ 40 % de l'icône, avec sous macOS une icône colorée tant qu'il reste des non-lus (une icône « template » ne peut pas être rouge).
 
 ## Mode résident
 
