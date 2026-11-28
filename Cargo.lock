@@ -8,6 +8,7 @@ version = "1.0.0-beta.3"
 dependencies = [
  "anyhow",
  "auto-launch",
+ "base64",
  "blake2 0.11.0",
  "dirs 7.0.0",
  "ed25519-dalek",
@@ -29,6 +30,7 @@ dependencies = [
  "rfd",
  "rodio",
  "rusqlite",
+ "semver",
  "serde",
  "serde_json",
  "skrifa 0.50.0",
@@ -40,6 +42,7 @@ dependencies = [
  "tracing-subscriber",
  "tray-icon",
  "unicode-segmentation",
+ "ureq",
  "walkdir",
  "windows-sys 0.61.2",
  "winresource",

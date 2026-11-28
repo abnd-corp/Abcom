@@ -8,6 +8,10 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 ## [Non publié]
 
 ### Ajouté
+- Bouton discret « Redémarrer pour mettre à jour » à droite de l'en-tête de la conversation et dans le menu du tray, seulement quand une version attend ; message une fois la nouvelle version confirmée, ou après un retour arrière
+- Installation des mises à jour au même emplacement, sans droits administrateur ni alerte : la version courante devient une copie de secours cachée, la nouvelle s'ouvre au prochain lancement. « Redémarrer maintenant » laisse l'ancienne version superviser la nouvelle ; un échec ou deux démarrages ratés restaurent l'ancienne version et la base d'avant la mise à jour
+- Recherche des mises à jour sur les releases GitHub (instance principale d'une release, au démarrage puis toutes les six heures environ) : la version suivante est téléchargée, vérifiée par sa signature minisign et essayée avant d'être déclarée prête. Paramètres → Général → Mises à jour : version, réglage automatique, recherche manuelle et état. Flatpak, Nix et les emplacements non modifiables indiquent la marche à suivre
+
 ### Modifié
 - Envoi des messages : la combinaison se choisit dans Paramètres → Général (Entrée, Ctrl/Cmd+Entrée ou Maj+Entrée). Entrée envoie désormais par défaut, Maj+Entrée va à la ligne ; la zone de saisie rappelle la combinaison choisie
 
@@ -17,6 +21,12 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 - Les notifications système portent le nom et l'icône d'Abcom : macOS les attribuait au Finder, Windows à PowerShell
 - Une fenêtre ouverte mais derrière une autre application affiche aussi les notifications système ; seules la fenêtre repliée ou réduite le faisaient
 - Les sourdines et l'activation du son sont conservées au redémarrage
+
+### Sécurité
+- Chaque fichier de release est signé avec minisign par une clé réservée à la CI de release ; la publication échoue si le tag n'est pas sur `main` ou si une signature ne se vérifie pas. Base de la mise à jour automatique
+
+### Maintenance
+- Banc d'essai de la mise à jour automatique (`make update-lab`, feature `update-test`) : N → N+1 puis version cassée → retour arrière, avec le code de production servi en local ; rejoué en CI sous Ubuntu et macOS
 
 ## [1.0.0-beta.3] — 2026-11-25
 

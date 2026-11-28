@@ -247,6 +247,8 @@ salon garde son nom. Ensuite, appliquer 4.9 (renommage) : tout doit tenir.
 | 12.34 | Variantes personnelles | Importer une police, associer gras/italique/gras italique via Variantes, redémarrer, remplacer une coupe | Choix et variantes conservés ; autre famille, mauvais style ou fichier invalide refusés sans perdre les anciens | P1 |
 | 12.35 | Attirer l'attention | Message reçu fenêtre réduite ou derrière une autre application | Clignotement dans la barre des tâches, rebond dans le Dock ; arrêt au retour dans la fenêtre | P2 |
 | 12.36 | Réglages des notifications | Décocher chaque case de Paramètres → Notifications, relancer | Le signal correspondant disparaît, le réglage est conservé ; l'essai affiche une notification | P1 |
+| 12.37 | Mise à jour automatique | Release N installée, publier N+1 signée, attendre la recherche | Bouton « Redémarrer pour mettre à jour » dans l'en-tête et le tray, sans alerte système ni demande d'administrateur ; au clic, N+1 s'ouvre et l'annonce | P0 |
+| 12.38 | Retour arrière | Publier une version qui plante au démarrage, redémarrer pour mettre à jour | Version précédente et base restaurées, message d'échec, version écartée ensuite | P0 |
 
 ---
 

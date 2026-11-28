@@ -51,6 +51,7 @@ pub(super) fn new_app_in(dir: &std::path::Path, pref: Option<&str>) -> AbcomApp 
             media_offer_rx,
             trust: Arc::new(TrustStore::new(HashMap::new(), None)),
             runtime: None,
+            update: None,
         },
     )
 }

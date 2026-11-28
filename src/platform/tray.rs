@@ -76,6 +76,7 @@ async fn linux_sni_host_registered() -> bool {
 pub(crate) enum TrayAction {
     Open,
     Quit,
+    RestartToUpdate,
 }
 
 /// File d'événements bruts remplie par les callbacks (threads variés) et
@@ -139,10 +140,13 @@ fn wake_native_event_loop() {
 #[cfg(feature = "tray")]
 pub(crate) struct Tray {
     // Conservée en vie : sa destruction retire l'icône et arrête le worker KSNI.
-    #[allow(dead_code)]
     icon: TrayIcon,
     normal: Icon,
     badge: Icon,
+    menu: Menu,
+    /// « Redémarrer pour mettre à jour », inséré en tête du menu seulement quand c'est utile.
+    update_item: MenuItem,
+    update_shown: bool,
     open_id: MenuId,
     quit_id: MenuId,
     badge_shown: bool,
@@ -168,9 +172,10 @@ impl Tray {
         menu.append(&quit_item).ok()?;
         let open_id = open_item.id().clone();
         let quit_id = quit_item.id().clone();
+        let update_item = MenuItem::new("", true, None);
 
         let builder = TrayIconBuilder::new()
-            .with_menu(Box::new(menu))
+            .with_menu(Box::new(menu.clone()))
             .with_tooltip("Abcom");
         // macOS : le clic gauche ouvre le menu (convention barre de menus) ;
         // ailleurs, le clic gauche ouvre la fenêtre (géré via TrayIconEvent).
@@ -190,6 +195,9 @@ impl Tray {
             icon,
             normal,
             badge,
+            menu,
+            update_item,
+            update_shown: false,
             open_id,
             quit_id,
             badge_shown: false,
@@ -204,7 +212,12 @@ impl Tray {
             .lock_safe()
             .drain(..)
             .filter_map(|(raw, queued_at)| {
-                let action = action_for(raw, &self.open_id, &self.quit_id);
+                let ids = MenuIds {
+                    open: &self.open_id,
+                    quit: &self.quit_id,
+                    update: self.update_item.id(),
+                };
+                let action = action_for(raw, &ids);
                 // Doit être de l'ordre de la milliseconde : au-delà, c'est que
                 // le réveil de l'interface n'a pas eu lieu et que l'action a
                 // attendu un autre événement pour être vue.
@@ -218,6 +231,29 @@ impl Tray {
                 action
             })
             .collect()
+    }
+
+    /// Ajoute ou retire l'entrée « Redémarrer pour mettre à jour » (`None` la retire).
+    pub(crate) fn set_update_ready(&mut self, label: Option<&str>) {
+        if let Some(label) = label {
+            self.update_item.set_text(label);
+        }
+        let show = label.is_some();
+        if show == self.update_shown {
+            return;
+        }
+        let changed = if show {
+            self.menu.insert(&self.update_item, 0)
+        } else {
+            self.menu.remove(&self.update_item)
+        };
+        if let Err(error) = changed {
+            tracing::warn!(%error, "menu du tray non modifié");
+            return;
+        }
+        self.update_shown = show;
+        // KSNI publie le menu à sa pose : il est reposé pour que Linux voie le changement.
+        self.icon.set_menu(Some(Box::new(self.menu.clone())));
     }
 
     /// Affiche/retire la pastille non-lus sans boucle de scrutation.
@@ -346,6 +382,8 @@ impl Tray {
     }
 
     pub(crate) fn set_unread(&mut self, _unread: bool) {}
+
+    pub(crate) fn set_update_ready(&mut self, _label: Option<&str>) {}
 }
 
 /// Capte une fois le HWND natif de la fenêtre depuis `eframe::Frame`, pour
@@ -562,11 +600,20 @@ pub(crate) fn tray_images(
     Some((normal, badged))
 }
 
+/// Identifiants des entrées du menu.
 #[cfg(feature = "tray")]
-fn action_for(raw: RawEvent, open: &MenuId, quit: &MenuId) -> Option<TrayAction> {
+struct MenuIds<'a> {
+    open: &'a MenuId,
+    quit: &'a MenuId,
+    update: &'a MenuId,
+}
+
+#[cfg(feature = "tray")]
+fn action_for(raw: RawEvent, ids: &MenuIds) -> Option<TrayAction> {
     match raw {
-        RawEvent::Menu(id) if id == open => Some(TrayAction::Open),
-        RawEvent::Menu(id) if id == quit => Some(TrayAction::Quit),
+        RawEvent::Menu(id) if id == *ids.open => Some(TrayAction::Open),
+        RawEvent::Menu(id) if id == *ids.quit => Some(TrayAction::Quit),
+        RawEvent::Menu(id) if id == *ids.update => Some(TrayAction::RestartToUpdate),
         RawEvent::Menu(_) => None,
         RawEvent::Click => Some(TrayAction::Open),
     }

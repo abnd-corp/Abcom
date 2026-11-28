@@ -80,9 +80,10 @@ Pour un salon, le champ « destinataire » porte l'**identifiant** du salon et n
 
 ## Accès réseau optionnels (hors LAN)
 
-La découverte, les conversations et les transferts locaux fonctionnent sans Internet. Deux services optionnels utilisent Internet :
+La découverte, les conversations et les transferts locaux fonctionnent sans Internet. Trois services optionnels utilisent Internet :
 
 - **Klipy** : les recherches de GIF/mèmes/stickers nécessitent une clé API et transmettent les termes recherchés ; chaque destinataire charge les médias depuis le CDN Klipy autorisé.
+- **Mise à jour automatique** : active par défaut, désactivable dans Paramètres → Général → Mises à jour. L'instance principale d'une release interroge `https://api.github.com/repos/abnd-corp/Abcom/releases` deux minutes après le démarrage puis toutes les six heures environ, sans jeton ni identifiant (seulement `User-Agent: Abcom/<version>`). Les fichiers ne viennent que de `github.com` et de ses domaines `*.githubusercontent.com`, en HTTPS. Une version n'est préparée qu'après vérification de sa signature minisign avec les clés intégrées au binaire, et de son commentaire signé (version et nom du fichier) ; rien n'est extrait ni lancé avant. Coupée, elle n'envoie aucune requête.
 - **Polices en ligne** : désactivées par défaut, elles exigent un accord dans Paramètres → Apparence → Polices. Leurs requêtes sont détaillées ci-dessous.
 
 Cliquer un lien externe ouvre aussi le navigateur du système.
