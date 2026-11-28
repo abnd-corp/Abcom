@@ -11,4 +11,5 @@ pub mod platform;
 pub mod protocol;
 pub mod services;
 pub mod ui;
+pub mod update;
 pub mod util;
