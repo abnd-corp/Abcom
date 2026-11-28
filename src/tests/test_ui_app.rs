@@ -443,3 +443,67 @@ fn settings_window_keeps_its_size_on_a_large_screen() {
         "sur grand écran la fenêtre garde sa taille nominale : {rect:?}"
     );
 }
+
+/// Ajouter ou retirer une ligne change la hauteur du composeur : l'image affichée après la
+/// frappe doit déjà être la bonne. Une image intermédiaire, dimensionnée avant l'édition,
+/// faisait sauter la zone de saisie et la faisait déborder sous la fenêtre.
+#[test]
+fn composer_height_change_shows_no_intermediate_frame() {
+    use egui_kittest::kittest::Queryable as _;
+
+    let mut app = test_app();
+    {
+        let mut s = app.state.lock().unwrap();
+        s.add_peer("alice".into(), "127.0.0.1:9000".parse().unwrap());
+        s.selected_conversation = Some("alice".into());
+    }
+    app.composer.text = "bonjour".to_string();
+    app.composer.cursor_char = app.composer.text.chars().count();
+    app.composer.has_focus = true;
+    let size = egui::vec2(700.0, 340.0);
+    let ready = std::cell::Cell::new(false);
+    let mut harness = egui_kittest::Harness::builder()
+        .with_size(size)
+        .build_ui(move |root| {
+            if !ready.get() {
+                crate::ui::appearance::apply(
+                    root.ctx(),
+                    crate::ui::themes::BuiltinTheme::Classic,
+                    &Default::default(),
+                );
+                ready.set(true);
+                return;
+            }
+            let _ = app.show_input_bar(root);
+        });
+    for _ in 0..3 {
+        harness.step();
+    }
+    let send = |harness: &egui_kittest::Harness<'_>| {
+        harness
+            .get_by_label(i18n::ENVOYER.get(UiLanguage::French))
+            .rect()
+    };
+    // Trois lignes ajoutées (Maj+Entrée), puis retirées (Retour arrière).
+    let edits = [true, true, true, false, false, false];
+    for (step, add_line) in edits.into_iter().enumerate() {
+        if add_line {
+            harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::Enter);
+        } else {
+            harness.key_press(egui::Key::Backspace);
+        }
+        harness.step();
+        let shown = send(&harness);
+        assert!(
+            shown.bottom() <= size.y,
+            "composeur sous la fenêtre : {shown:?}"
+        );
+        harness.step();
+        harness.step();
+        assert_eq!(
+            send(&harness),
+            shown,
+            "image intermédiaire à l'étape {step}"
+        );
+    }
+}
