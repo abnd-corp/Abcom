@@ -14,5 +14,5 @@ mkdir -p "$(dirname "$output")"
 lipo -create -output "$output" \
     "target/aarch64-apple-darwin/release/abcom" \
     "target/x86_64-apple-darwin/release/abcom"
-lipo -verify_arch "$output" arm64 x86_64
+lipo "$output" -verify_arch arm64 x86_64
 lipo -info "$output"
