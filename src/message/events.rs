@@ -26,6 +26,7 @@ pub enum AppEvent {
     ReadReceiptReceived(ReadReceipt),
     MessageAckReceived(MessageAck),
     AvatarReceived(AvatarAnnounce),
+    ProfileReceived(super::profile::ProfileAnnounce),
     /// Début de réception d'un média : on crée le message (carte + progression).
     MediaIncoming(MediaStreamHeader),
     /// Progression d'un transfert média (émission ou réception).

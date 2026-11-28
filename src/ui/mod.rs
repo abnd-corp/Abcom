@@ -37,6 +37,7 @@ mod notifications;
 mod online_fonts;
 mod outbound;
 mod picker;
+mod profile;
 mod reactions;
 mod search;
 mod settings;
@@ -418,6 +419,11 @@ pub(crate) struct AbcomApp {
     pub(crate) avatar_textures: std::collections::HashMap<String, egui::TextureHandle>,
     /// Pairs auxquels notre avatar a déjà été envoyé (évite les répétitions).
     pub(crate) avatar_sent_to: std::collections::HashSet<String>,
+    /// Pairs qui ont reçu notre nom affiché depuis leur dernière découverte.
+    pub(crate) profile_sent_to: std::collections::HashSet<String>,
+    /// Saisie du nom affiché (Paramètres → Profil) et son dernier refus.
+    pub(crate) profile_name_input: String,
+    pub(crate) profile_name_invalid: bool,
     /// Sélection d'image de profil différée (sélecteur natif, voir `update`).
     pub(crate) pending_avatar_pick: bool,
     /// Export de conversation demandé : sélecteur natif ouvert à la frame suivante.
@@ -489,6 +495,11 @@ impl AbcomApp {
             .collect();
         let (alias_to_char, aliases) = emoji_picker::build_emoji_shortcode_index(&characters);
         let (picker_tx, picker_rx) = std::sync::mpsc::channel();
+        let profile_name_input = state
+            .lock_safe()
+            .my_display_name
+            .clone()
+            .unwrap_or_default();
         // Préférences persistées (table kv).
         let (
             notifications,
@@ -626,6 +637,9 @@ impl AbcomApp {
             gpu_backend_confirmed: false,
             avatar_textures: std::collections::HashMap::new(),
             avatar_sent_to: std::collections::HashSet::new(),
+            profile_sent_to: std::collections::HashSet::new(),
+            profile_name_input,
+            profile_name_invalid: false,
             pending_avatar_pick: false,
             pending_export: false,
             hover_toolbar_target: None,
@@ -1113,10 +1127,13 @@ impl AbcomApp {
     }
 
     /// Notification système, son et clignotement d'un événement entrant, selon les réglages.
+    /// `conversation` est celle qu'ouvre un clic sur la notification ; l'appelant, qui tient
+    /// déjà l'état, dit si elle est celle affichée.
     pub(crate) fn alert(
         &mut self,
         summary: String,
         body: String,
+        conversation: Option<String>,
         conversation_open: bool,
         muted: bool,
     ) {
@@ -1127,7 +1144,7 @@ impl AbcomApp {
             muted,
         );
         if alert.system {
-            crate::platform::attention::show_notification(summary, body);
+            crate::platform::attention::show_notification(summary, body, conversation);
         }
         if alert.sound {
             sound::play_notification_sound();
@@ -1259,6 +1276,11 @@ impl eframe::App for AbcomApp {
             ));
         }
         self.refresh_unread_badges();
+        // Clic sur une notification système : la fenêtre revient sur sa conversation.
+        if let Some(conversation) = crate::platform::attention::take_clicked_conversation() {
+            self.show_from_tray(ctx);
+            self.switch_conversation(conversation);
+        }
 
         // Le backend graphique a tenu : la session compte comme saine, plus
         // rien à contourner au prochain lancement (cf.
@@ -1755,8 +1777,8 @@ pub fn run(
     tray::install_event_handlers(ui_ctx.clone());
     // Wayland : l'icône de fenêtre vient de l'entrée de menu dont le nom est l'app_id.
     crate::platform::desktop_entry::ensure();
-    // Notifications au nom d'Abcom plutôt que du Finder ou de PowerShell.
-    crate::platform::attention::init_notification_identity(&crate::config::data_dir());
+    // Notifications au nom d'Abcom, autorisation macOS, clic vers la conversation.
+    crate::platform::attention::init_notifications(ui_ctx.clone(), &crate::config::data_dir());
 
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Abcom")

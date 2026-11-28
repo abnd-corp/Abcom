@@ -46,7 +46,7 @@ impl AbcomApp {
 
         // Avatar courant (texture chargée paresseusement) calculé avant la
         // fenêtre pour éviter un double emprunt de `self` dans la closure.
-        let my_name = self.state.lock_safe().my_username.clone();
+        let my_name = self.state.lock_safe().my_display_name().to_string();
         let avatar_texture = self.avatar_texture(ctx, &my_name);
         let has_avatar = self.state.lock_safe().my_avatar.is_some();
         let mut pick_avatar = false;
@@ -218,6 +218,8 @@ impl AbcomApp {
                 });
             });
         });
+        ui.add_space(16.0);
+        self.render_display_name_editor(ui);
         action
     }
 
@@ -381,9 +383,12 @@ impl AbcomApp {
         }
         // L'essai ignore l'état de la fenêtre : il vérifie l'autorisation donnée par le système.
         if send_test {
+            // Un clic sur l'essai ramène simplement sur la conversation affichée.
+            let shown = self.state.lock_safe().selected_conversation.clone();
             crate::platform::attention::show_notification(
                 "Abcom".to_string(),
                 self.t(i18n::NOTIF_ESSAI_TEXTE).to_string(),
+                shown,
             );
             if self.notifications.sound {
                 super::sound::play_notification_sound();

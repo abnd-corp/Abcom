@@ -112,6 +112,8 @@ pub(crate) struct ChatRow {
     pub(crate) reply: Option<ReplyInfo>,
     pub(crate) reactions: Vec<ReactionEntry>,
     pub(crate) display_name: String,
+    /// Nom de session de l'auteur, affiché en petit quand il diffère du nom affiché.
+    pub(crate) session_name: Option<String>,
     pub(crate) markdown: Arc<ParsedMarkdown>,
     /// `Some` pour les messages très longs : affichés repliés (aperçu +
     /// « Afficher la suite ») pour ne pas geler le layout du fil.
@@ -142,6 +144,8 @@ pub(crate) struct ChatCache {
     pub(crate) multi_person: bool,
     /// Nom d'affichage du pair en 1-à-1 (titre de la conversation).
     pub(crate) private_peer_display: Option<String>,
+    /// Nom de session du pair de la conversation privée, quand il diffère de son nom affiché.
+    pub(crate) private_peer_session: Option<String>,
     /// URLs des GIFs présents dans le fil (éviction du cache d'images egui
     /// quand ils en sortent).
     pub(crate) gif_urls: HashSet<String>,
@@ -202,6 +206,12 @@ impl ChatCache {
             .as_deref()
             .filter(|c| !c.starts_with('#'))
             .map(|user| s.peer_display_name(user));
+        self.private_peer_session = s
+            .selected_conversation
+            .as_deref()
+            .filter(|c| !c.starts_with('#'))
+            .and_then(|user| s.session_name_if_different(user))
+            .map(str::to_string);
 
         let messages = s.get_conversation_messages();
 
@@ -339,6 +349,7 @@ impl ChatCache {
                 receipt_detail: None,
                 reply,
                 reactions: s.reactions_for(hash).to_vec(),
+                session_name: (display_name != msg.from).then(|| msg.from.clone()),
                 display_name,
                 markdown,
                 collapse: collapse_info(&msg.content, emoji_map),
@@ -403,6 +414,8 @@ pub(crate) struct SidebarCache {
     pub(crate) typing: Vec<String>,
     pub(crate) selected_conversation: Option<String>,
     pub(crate) my_username: String,
+    /// Notre nom affiché (choisi, sinon le nom de session).
+    pub(crate) my_display_name: String,
     /// Le pair de la conversation 1-à-1 sélectionnée est-il en ligne
     /// (toujours vrai pour « Tous » et les groupes).
     pub(crate) selected_peer_online: bool,
@@ -452,6 +465,7 @@ impl SidebarCache {
         self.typing = s.typing_users_list();
         self.selected_conversation = s.selected_conversation.clone();
         self.my_username = s.my_username.clone();
+        self.my_display_name = s.my_display_name().to_string();
         self.selected_peer_online = match &s.selected_conversation {
             None => true,
             Some(conv) if conv.starts_with('#') => true,
