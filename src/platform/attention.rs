@@ -1,13 +1,16 @@
 //! Signaux hors de la fenêtre : notifications système au nom d'Abcom et pastille de non-lus
 //! sur l'icône de l'application (Dock macOS, barre des tâches Windows, lanceurs Linux).
 
-/// Identifiant de l'application : bundle macOS, AppUserModelID Windows, nom Flatpak.
+/// Identifiant de l'application : bundle macOS, AppUserModelID Windows.
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) const APP_ID: &str = "corp.abnd.abcom";
 
 /// Au-delà, la pastille affiche « 99+ » : un compteur plus long déborde du Dock.
+#[cfg(any(target_os = "macos", test))]
 const BADGE_MAX: usize = 99;
 
-/// Texte de la pastille ; `None` quand il n'y a rien à signaler.
+/// Texte de la pastille du Dock ; `None` quand il n'y a rien à signaler.
+#[cfg(any(target_os = "macos", test))]
 pub(crate) fn badge_label(count: usize) -> Option<String> {
     match count {
         0 => None,
@@ -152,7 +155,7 @@ mod macos {
 mod linux {
     use std::collections::HashMap;
 
-    use zbus::zvariant::Value;
+    use zbus::Variant;
 
     /// Interface lue par KDE Plasma, Ubuntu Dock, Dash to Dock et Plank, entre autres.
     const INTERFACE: &str = "com.canonical.Unity.LauncherEntry";
@@ -167,8 +170,8 @@ mod linux {
         while updates.changed().await.is_ok() {
             let count = *updates.borrow_and_update();
             let properties = HashMap::from([
-                ("count", Value::from(count as i64)),
-                ("count-visible", Value::from(count > 0)),
+                ("count", Variant::from(count as i64)),
+                ("count-visible", Variant::from(count > 0)),
             ]);
             let sent = connection
                 .emit_signal(
