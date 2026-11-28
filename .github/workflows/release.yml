@@ -107,7 +107,8 @@ jobs:
   publish:
     name: Publier la Release
     needs: [build, linux-formats]
-    runs-on: ubuntu-latest
+    # Image fixée : le paquet minisign qui signe la release y est disponible (absent en 22.04).
+    runs-on: ubuntu-24.04
     # Détient la clé de signature des mises à jour, réservée aux tags `v*` et à `main`.
     environment: release
     permissions:
