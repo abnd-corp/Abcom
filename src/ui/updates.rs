@@ -61,7 +61,7 @@ impl AbcomApp {
         ui.vertical(|ui| {
             let version = self
                 .t(i18n::MAJ_VERSION_MODELE)
-                .replace("{version}", env!("CARGO_PKG_VERSION"));
+                .replace("{version}", crate::update::source::version());
             ui.label(version);
             let auto_label = self.t(i18n::MAJ_AUTO);
             let check_label = self.t(i18n::MAJ_RECHERCHER);
@@ -141,6 +141,16 @@ impl AbcomApp {
     }
 
     /// Après quelques secondes de fonctionnement, une version tout juste installée est confirmée.
+    /// Banc d'essai automatique : redémarre dès qu'une version est prête, une seule fois.
+    pub(crate) fn auto_restart_for_tests(&mut self, ctx: &egui::Context) {
+        if crate::update::source::auto_restart()
+            && !self.really_quit
+            && self.update_ready_version().is_some()
+        {
+            self.restart_to_update(ctx);
+        }
+    }
+
     pub(crate) fn confirm_update_health(&mut self, ctx: &egui::Context) {
         let Some(due) = self.update_health_due else {
             return;

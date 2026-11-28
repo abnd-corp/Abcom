@@ -75,6 +75,23 @@ make e2e P=all A=e2e-artifacts        # or P="host linux-kde"
 
 The lab is never copied into the repository: `run.py` calls `lab.py` by its absolute path, starts one profile at a time, uploads the binary and the scenario, runs it in the test user's session, collects the results and restores the clean snapshot. Results land in the lab's `results/abcom-e2e-<date>/` (`summary.json`, one folder per profile). Message, file and group event exchanges will be added with the scripted peer from issue #86.
 
+## Update test bench
+
+`make update-lab` replays automatic updates end to end on macOS or Linux, without publishing a release. `scripts/update_lab.py`:
+- builds three release versions of the same code with the `update-test` feature: N (1.0.0-beta.90), N+1 and a deliberately broken N+2;
+- packages them in the release format and signs them with the CI script `scripts/sign_release.sh`, using a throwaway key;
+- serves a fake GitHub API on `127.0.0.1`;
+- installs N in a test folder (`--install-dir ~/Applications/…` for a real location) and starts it as instance 9, with separate ports and data. The user's profile is never touched.
+
+The scenario checks:
+- in-place installation of N+1;
+- the supervised restart and the confirmation (backup removed);
+- then the rejection of the broken version, the return to N+1, its relaunch, and that it is not reinstalled afterwards.
+
+`make update-lab-manual` starts N and lets you click “Restart to update” yourself. The `update-lab.yml` workflow replays the scenario on Ubuntu and macOS for every PR touching updates. Success leaves nothing behind; failure keeps the test folder and logs.
+
+The `update-test` feature only changes the release listing, the trusted key and the reported version. Everything else is production code. It is never built into a release, and without it the `ABCOM_UPDATE_TEST_*` variables have no effect (unit test).
+
 ## Contribution and workflow
 
 [CONTRIBUTING.md](../../CONTRIBUTING.md) contains the repository's code and commit rules in French. The [Abnd charter](https://github.com/abnd-corp/gouvernance/blob/main/CHARTE.md), also in French, governs organization workflow. These authoritative files are not duplicated or rewritten in the guides.

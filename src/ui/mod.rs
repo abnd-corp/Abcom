@@ -1133,6 +1133,7 @@ impl eframe::App for AbcomApp {
 
         self.apply_start_minimized(ctx);
         self.confirm_update_health(ctx);
+        self.auto_restart_for_tests(ctx);
 
         // Actions tray (les callbacks ont déjà réveillé l'UI).
         if let Some(t) = &self.tray {

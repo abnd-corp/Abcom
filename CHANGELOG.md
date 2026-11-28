@@ -7,6 +7,9 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ## [Non publié]
 
+### Maintenance
+- Banc d'essai de la mise à jour automatique (`make update-lab`, feature `update-test`) : N → N+1 puis version cassée → retour arrière, avec le code de production servi en local ; rejoué en CI sous Ubuntu et macOS
+
 ### Ajouté
 - Bouton discret « Redémarrer pour mettre à jour » à droite de l'en-tête de la conversation et dans le menu du tray, seulement quand une version attend ; message une fois la nouvelle version confirmée, ou après un retour arrière
 

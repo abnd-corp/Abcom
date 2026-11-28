@@ -138,7 +138,7 @@ impl SignatureFile {
 
 /// Clés de confiance intégrées au binaire ; une clé illisible est un défaut de build.
 pub(crate) fn trusted_keys() -> Vec<PublicKey> {
-    TRUSTED_KEYS
+    super::source::trusted_key_texts()
         .iter()
         .filter_map(|text| match PublicKey::parse(text) {
             Ok(key) => Some(key),

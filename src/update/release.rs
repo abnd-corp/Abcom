@@ -30,7 +30,7 @@ pub(crate) struct Candidate {
 
 /// Version de ce binaire.
 pub(crate) fn current_version() -> Version {
-    Version::parse(env!("CARGO_PKG_VERSION")).expect("version de Cargo.toml au format SemVer")
+    Version::parse(super::source::version()).expect("version au format SemVer")
 }
 
 /// `v1.0.0-beta.4` → 1.0.0-beta.4 ; tout autre tag est ignoré.

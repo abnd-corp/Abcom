@@ -6,6 +6,7 @@ pub(crate) mod fetch;
 pub(crate) mod install;
 pub(crate) mod release;
 pub(crate) mod signature;
+pub mod source;
 pub(crate) mod stage;
 
 use std::path::{Path, PathBuf};
@@ -18,8 +19,6 @@ use tokio::sync::{mpsc, watch};
 use install::InstallKind;
 pub use install::ManualReason;
 
-/// Première recherche après le démarrage : l'ouverture de l'application passe d'abord.
-const FIRST_CHECK_DELAY: Duration = Duration::from_secs(120);
 /// Une recherche toutes les 6 h, ± 30 min pour étaler les postes d'un même réseau.
 const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 3600);
 const CHECK_JITTER_SECS: u64 = 3600;
@@ -126,7 +125,8 @@ async fn run(
     tracing::info!(?kind, "mise à jour automatique");
     let mut client = Some(fetch::Client::new());
     let mut attempts: Vec<(Version, u32)> = Vec::new();
-    let mut next = tokio::time::Instant::now() + FIRST_CHECK_DELAY;
+    let (first_delay, _) = source::check_delays();
+    let mut next = tokio::time::Instant::now() + first_delay;
     loop {
         tokio::select! {
             _ = tokio::time::sleep_until(next), if enabled => {}
@@ -174,7 +174,7 @@ async fn run(
                 None
             }
         };
-        next = tokio::time::Instant::now() + wait.unwrap_or_else(interval_with_jitter);
+        next = tokio::time::Instant::now() + wait.unwrap_or_else(next_interval);
     }
 }
 
@@ -190,6 +190,15 @@ fn record_attempt(attempts: &mut Vec<(Version, u32)>, version: Version) {
     match attempts.iter_mut().find(|(known, _)| *known == version) {
         Some((_, count)) => *count += 1,
         None => attempts.push((version, 1)),
+    }
+}
+
+/// Banc d'essai : intervalle court et fixe ; production : 6 h étalées sur une heure.
+fn next_interval() -> Duration {
+    if source::local_server_allowed() {
+        source::check_delays().1
+    } else {
+        interval_with_jitter()
     }
 }
 

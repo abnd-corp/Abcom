@@ -75,6 +75,23 @@ make e2e P=all A=e2e-artifacts        # ou P="host linux-kde"
 
 Le laboratoire n'est jamais copié dans le dépôt : `run.py` appelle `lab.py` par son chemin absolu, démarre un profil à la fois, y dépose le binaire et le scénario, l'exécute dans la session de l'utilisateur de test, récupère les résultats puis restaure l'instantané propre. Les résultats arrivent dans `results/abcom-e2e-<date>/` du laboratoire (`summary.json`, un dossier par profil). L'échange de messages, de fichiers et d'événements de groupe s'ajoutera avec le pair scripté de l'issue #86.
 
+## Banc d'essai de la mise à jour
+
+`make update-lab` rejoue la mise à jour automatique de bout en bout, sous macOS ou Linux, sans publier de release. Le script `scripts/update_lab.py` :
+- construit trois versions du même code en release avec la feature `update-test` : N (1.0.0-beta.90), N+1 et N+2 volontairement cassée ;
+- les empaquette au format de la release et les signe avec `scripts/sign_release.sh`, le script de la CI, avec une clé jetable ;
+- sert une fausse API GitHub sur `127.0.0.1` ;
+- installe N dans un dossier d'essai (`--install-dir ~/Applications/…` pour un emplacement réel) et le lance sur l'instance 9, avec ports et données séparés. Le profil de l'utilisateur n'est jamais touché.
+
+Le scénario vérifie :
+- l'installation de N+1 au même emplacement ;
+- le redémarrage supervisé et la confirmation (copie de secours retirée) ;
+- puis le refus de la version cassée, le retour à N+1, son relancement, et qu'elle n'est pas réinstallée ensuite.
+
+`make update-lab-manual` lance N et laisse cliquer soi-même sur « Redémarrer pour mettre à jour ». Le workflow `update-lab.yml` rejoue le scénario sous Ubuntu et macOS à chaque PR qui touche la mise à jour. Un succès ne laisse rien ; un échec garde le dossier d'essai et les journaux.
+
+La feature `update-test` ne change que la liste des releases, la clé de confiance et la version annoncée. Tout le reste est le code de production. Elle n'est jamais compilée dans une release, et sans elle les variables `ABCOM_UPDATE_TEST_*` n'ont aucun effet (test unitaire).
+
 ## Contribution et workflow
 
 Les règles de code et de commit sont dans [CONTRIBUTING.md](../CONTRIBUTING.md) ; la [charte Abnd](https://github.com/abnd-corp/gouvernance/blob/main/CHARTE.md) fixe le fonctionnement de l'organisation. Ces fichiers de gouvernance ne sont pas dupliqués ni réécrits dans la documentation.

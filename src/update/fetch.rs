@@ -7,7 +7,6 @@ use std::time::Duration;
 
 use super::release::{Asset, Release};
 
-const RELEASES_URL: &str = "https://api.github.com/repos/abnd-corp/Abcom/releases?per_page=10";
 /// Liste des releases : quelques dizaines de Ko en pratique.
 const MAX_LISTING_BYTES: u64 = 4 * 1024 * 1024;
 /// Plafond absolu d'un artefact, quelle que soit la taille annoncée.
@@ -49,7 +48,7 @@ pub(crate) struct Client {
 impl Client {
     pub(crate) fn new() -> Self {
         let config = ureq::Agent::config_builder()
-            .https_only(true)
+            .https_only(!super::source::local_server_allowed())
             .http_status_as_error(false)
             // Chaque saut est contrôlé par `allowed_redirect`.
             .max_redirects(0)
@@ -67,7 +66,7 @@ impl Client {
     pub(crate) fn releases(&mut self) -> Result<Vec<Release>, FetchError> {
         let mut request = self
             .agent
-            .get(RELEASES_URL)
+            .get(&super::source::releases_url())
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
             .header("User-Agent", user_agent());
@@ -153,19 +152,26 @@ impl Client {
 }
 
 fn user_agent() -> String {
-    format!("Abcom/{}", env!("CARGO_PKG_VERSION"))
+    format!("Abcom/{}", super::source::version())
 }
 
 fn header(headers: &ureq::http::HeaderMap, name: &str) -> Option<String> {
     headers.get(name)?.to_str().ok().map(str::to_string)
 }
 
-/// HTTPS vers GitHub uniquement : `github.com` ou un de ses domaines de fichiers.
+/// HTTPS vers GitHub uniquement : `github.com` ou un de ses domaines de fichiers. Le banc
+/// d'essai ajoute son serveur HTTP local.
 pub(crate) fn allowed_url(url: &str) -> bool {
     let Ok(uri) = url.parse::<ureq::http::Uri>() else {
         return false;
     };
     let host = uri.host().unwrap_or_default().to_ascii_lowercase();
+    if super::source::local_server_allowed()
+        && uri.scheme_str() == Some("http")
+        && (host == "127.0.0.1" || host == "localhost")
+    {
+        return true;
+    }
     uri.scheme_str() == Some("https")
         && uri.port().is_none()
         && (host == "github.com"

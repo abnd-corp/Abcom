@@ -190,7 +190,7 @@ fn run() -> anyhow::Result<()> {
         }
         CliRequest::Version => {
             attach_parent_console();
-            println!("abcom {}", env!("CARGO_PKG_VERSION"));
+            println!("abcom {}", abcom::update::source::version());
             return Ok(());
         }
         CliRequest::Run { name, minimized } => (name, minimized),
@@ -201,12 +201,18 @@ fn run() -> anyhow::Result<()> {
     let _log_guard = init_logging();
     install_panic_hook();
     // Avant la base : sauvegarde avant migration, démarrages ratés d'une nouvelle version.
-    let updates_owner = !cfg!(debug_assertions) && config::instance_id() == 0;
+    let updates_owner =
+        abcom::update::source::enabled_for(cfg!(debug_assertions), config::instance_id());
     if updates_owner
         && abcom::update::apply::on_startup(&config::data_dir(), &args)
             == abcom::update::apply::Startup::RolledBack
     {
         return Ok(());
+    }
+    // Banc d'essai : version volontairement cassée, pour exercer le retour arrière.
+    #[cfg(feature = "update-test")]
+    if option_env!("ABCOM_TEST_CRASH").is_some() {
+        anyhow::bail!("version d'essai volontairement cassée");
     }
 
     let username = requested_name.unwrap_or_else(|| {
