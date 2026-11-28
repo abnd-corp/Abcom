@@ -202,6 +202,7 @@ pub(super) fn render_day_divider(ui: &mut egui::Ui, label: &str) {
 pub(super) fn render_message_header(
     ui: &mut egui::Ui,
     display_name: &str,
+    session_name: Option<&str>,
     timestamp: &str,
     name_color: egui::Color32,
     receipt: Option<ReceiptStatus>,
@@ -219,6 +220,14 @@ pub(super) fn render_message_header(
                     crate::ui::theme::MSG_BOLD_FAMILY.into(),
                 )),
         );
+        // Nom de session, discret mais toujours visible quand l'auteur a choisi un autre nom.
+        if let Some(session) = session_name {
+            ui.label(
+                egui::RichText::new(session)
+                    .text_style(crate::ui::theme::msg_small_style())
+                    .color(crate::ui::theme::palette(ui).text_muted),
+            );
+        }
         ui.label(
             egui::RichText::new(timestamp)
                 .text_style(crate::ui::theme::msg_small_style())

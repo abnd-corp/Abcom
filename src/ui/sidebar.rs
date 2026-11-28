@@ -32,7 +32,10 @@ impl AbcomApp {
                 // au-dessus, avec un seul ascenseur pour conversations +
                 // groupes.
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-                    let my_name = self.sidebar_cache.my_username.clone();
+                    let my_name = super::profile::name_with_session(
+                        &self.sidebar_cache.my_display_name,
+                        &self.sidebar_cache.my_username,
+                    );
                     let settings_tip = self.t(i18n::PARAMETRES);
                     let you_label = self.t(i18n::VOUS_2);
                     ui.add_space(4.0);
@@ -101,7 +104,13 @@ impl AbcomApp {
                     .unwrap_or(false);
                 let unread = unread_counts[idx];
 
-                let desired = egui::vec2(ui.available_width(), row_height(ui, false));
+                let display_name = display_names
+                    .get(idx)
+                    .cloned()
+                    .unwrap_or_else(|| peer.username.clone());
+                // Nom de session en petit dès qu'il diffère : personne ne prend le nom d'un autre.
+                let session = (display_name != peer.username).then_some(peer.username.as_str());
+                let desired = egui::vec2(ui.available_width(), row_height(ui, session.is_some()));
                 let (rect, resp) = ui.allocate_exact_size(desired, egui::Sense::click());
                 resp.context_menu(|ui| self.conversation_menu(ui, Some(peer.username.clone())));
                 let visuals = ui.style().interact(&resp);
@@ -125,10 +134,6 @@ impl AbcomApp {
                 } else {
                     crate::ui::theme::palette(ui).danger
                 };
-                let display_name = display_names
-                    .get(idx)
-                    .cloned()
-                    .unwrap_or_else(|| peer.username.clone());
                 let is_pinned = peer_pinned.get(idx).copied().unwrap_or(false);
                 let pin_tip = if is_pinned {
                     self.t(i18n::DESEPINGLER)
@@ -142,7 +147,7 @@ impl AbcomApp {
                 };
                 let row = RowContent {
                     title: &display_name,
-                    subtitle: None,
+                    subtitle: session,
                     presence: Some(presence),
                     unread,
                 };

@@ -209,6 +209,7 @@ impl AbcomApp {
                                     render_message_header(
                                         ui,
                                         &row.display_name,
+                                        row.session_name.as_deref(),
                                         &row.header_time,
                                         row.name_color,
                                         row.receipt,
@@ -480,15 +481,17 @@ impl AbcomApp {
                 .clone()
                 .unwrap_or_else(|| self.t(i18n::TOUS_2).to_string()),
         };
-        // Sous-titre « N membres » sous le titre.
-        let group_subtitle = selected_group.map(|g| {
-            let n = g.members.len();
-            if n > 1 {
-                format!("{} {}", n, self.t(i18n::MEMBRES_2))
-            } else {
-                format!("{} {}", n, self.t(i18n::MEMBRE))
-            }
-        });
+        // Sous-titre : « N membres » pour un salon, nom de session pour un pair au nom choisi.
+        let group_subtitle = selected_group
+            .map(|g| {
+                let n = g.members.len();
+                if n > 1 {
+                    format!("{} {}", n, self.t(i18n::MEMBRES_2))
+                } else {
+                    format!("{} {}", n, self.t(i18n::MEMBRE))
+                }
+            })
+            .or_else(|| self.chat_cache.private_peer_session.clone());
 
         ui.horizontal(|ui| {
             ui.add_space(8.0);
@@ -544,7 +547,7 @@ impl AbcomApp {
                     ui.separator();
                     if sel_conv.is_none() {
                         for peer in peers.iter() {
-                            ui.label(&peer.username);
+                            ui.label(self.user_label(&peer.username));
                         }
                         if peers.is_empty() {
                             ui.label(self.t(i18n::AUCUN_PARTICIPANT_CONNECTE));
@@ -556,7 +559,7 @@ impl AbcomApp {
                             let online = *member == my_name2
                                 || peers.iter().any(|p| p.username == *member && p.online);
                             let dot = if online { "🟢" } else { "🔴" };
-                            let mut line = format!("{dot} {member}");
+                            let mut line = format!("{dot} {}", self.user_label(member));
                             if *member == group.owner {
                                 line.push_str(" 👑");
                             }
@@ -567,9 +570,13 @@ impl AbcomApp {
                             ui.label(line);
                         }
                     } else {
-                        ui.label(format!("{} ({})", my_name2, self.t(i18n::VOUS_3)));
+                        ui.label(format!(
+                            "{} ({})",
+                            self.user_label(&my_name2),
+                            self.t(i18n::VOUS_3)
+                        ));
                         if let Some(peer) = sel_conv {
-                            ui.label(&peer);
+                            ui.label(self.user_label(&peer));
                         }
                     }
                 });

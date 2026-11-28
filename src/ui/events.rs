@@ -156,6 +156,7 @@ impl AbcomApp {
                     s.prepend_older_messages(messages, oldest_rowid);
                     self.loading_older = false;
                 }
+                AppEvent::ProfileReceived(announce) => s.apply_profile(&announce),
                 AppEvent::AvatarReceived(announce) => {
                     let from = announce.from.clone();
                     s.set_peer_avatar(announce.from, announce.png);
@@ -344,9 +345,12 @@ impl AbcomApp {
 
         s.add_message(msg.clone());
         if msg.from != s.my_username {
+            // Nom choisi et nom de session : une notification ne doit pas pouvoir usurper.
+            let author =
+                super::profile::name_with_session(&s.peer_display_name(&msg.from), &msg.from);
             self.last_notification = Some(match &group_conv {
-                Some(conv) => format!("{} · {}: {}", conv, msg.from, msg.content),
-                None => format!("{}: {}", msg.from, msg.content),
+                Some(conv) => format!("{} · {}: {}", conv, author, msg.content),
+                None => format!("{}: {}", author, msg.content),
             });
             self.notification_time = std::time::Instant::now();
             self.has_unread = true;
@@ -362,13 +366,7 @@ impl AbcomApp {
             let already_in_conv = s.selected_conversation == source_conv;
             let conv_muted = self.muted_conversations.contains(&source_conv);
             let body = self.notification_body(&msg.content);
-            self.alert(
-                msg.from.clone(),
-                body,
-                source_conv,
-                already_in_conv,
-                conv_muted,
-            );
+            self.alert(author, body, source_conv, already_in_conv, conv_muted);
         }
     }
 
@@ -418,6 +416,10 @@ impl AbcomApp {
             outbox_flush.extend(requests);
         }
 
+        // Notre nom affiché, à chaque découverte : vide, il efface un ancien nom chez ce pair.
+        let profile = s.profile_announce();
+        self.send_profile(username.clone(), addr, profile);
+
         // Première découverte (depuis le dernier envoi) : on partage
         // notre avatar pour qu'il s'affiche chez ce pair.
         if !self.avatar_sent_to.contains(&username) {
@@ -460,7 +462,8 @@ impl AbcomApp {
             let conversation = source_conversation(msg.to_user.as_deref(), &from);
             let open = s.selected_conversation == conversation;
             let muted = self.muted_conversations.contains(&conversation);
-            self.alert(from.clone(), label.to_string(), conversation, open, muted);
+            let author = super::profile::name_with_session(&s.peer_display_name(&from), &from);
+            self.alert(author, label.to_string(), conversation, open, muted);
         }
     }
 
@@ -492,13 +495,8 @@ impl AbcomApp {
             let conversation = source_conversation(offer.to_user.as_deref(), &offer.from);
             let open = self.state.lock_safe().selected_conversation == conversation;
             let muted = self.muted_conversations.contains(&conversation);
-            self.alert(
-                offer.from.clone(),
-                label.to_string(),
-                conversation,
-                open,
-                muted,
-            );
+            let author = self.user_label(&offer.from);
+            self.alert(author, label.to_string(), conversation, open, muted);
             self.media.pending_offers.push(offer);
         }
     }

@@ -89,12 +89,17 @@ impl AppState {
         true
     }
 
-    /// Alias d'un pair s'il en a un, sinon son username
+    /// Nom affiché d'un utilisateur : l'alias qu'on lui a donné, sinon le nom qu'il a
+    /// choisi, sinon son nom de session. Pour soi-même, son propre nom choisi.
     pub fn peer_display_name(&self, username: &str) -> String {
+        if username == self.my_username {
+            return self.my_display_name().to_string();
+        }
         self.peer_records
             .iter()
             .find(|r| r.username == username)
             .and_then(|r| r.alias.clone())
+            .or_else(|| self.peer_display_names.get(username).cloned())
             .unwrap_or_else(|| username.to_string())
     }
 

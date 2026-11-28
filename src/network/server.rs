@@ -190,6 +190,9 @@ async fn dispatch_packet(
         NetworkPacket::Reaction(event) => {
             let _ = tx.send(AppEvent::ReactionReceived(event)).await;
         }
+        NetworkPacket::Profile(announce) => {
+            let _ = tx.send(AppEvent::ProfileReceived(announce)).await;
+        }
     }
 }
 
@@ -208,6 +211,8 @@ fn packet_matches_peer(packet: &NetworkPacket, peer: &str, local_username: &str)
         NetworkPacket::Ack(ack) => ack.from == peer && ack.to == local_username,
         NetworkPacket::Avatar(announce) => announce.from == peer,
         NetworkPacket::Reaction(event) => event.user == peer,
+        // Seul le pair authentifié peut annoncer son propre nom affiché.
+        NetworkPacket::Profile(announce) => announce.from == peer,
     }
 }
 

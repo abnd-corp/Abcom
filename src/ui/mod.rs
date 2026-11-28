@@ -35,6 +35,7 @@ mod notifications;
 mod online_fonts;
 mod outbound;
 mod picker;
+mod profile;
 mod reactions;
 mod search;
 mod settings;
@@ -406,6 +407,11 @@ pub(crate) struct AbcomApp {
     pub(crate) avatar_textures: std::collections::HashMap<String, egui::TextureHandle>,
     /// Pairs auxquels notre avatar a déjà été envoyé (évite les répétitions).
     pub(crate) avatar_sent_to: std::collections::HashSet<String>,
+    /// Pairs qui ont reçu notre nom affiché depuis leur dernière découverte.
+    pub(crate) profile_sent_to: std::collections::HashSet<String>,
+    /// Saisie du nom affiché (Paramètres → Profil) et son dernier refus.
+    pub(crate) profile_name_input: String,
+    pub(crate) profile_name_invalid: bool,
     /// Sélection d'image de profil différée (sélecteur natif, voir `update`).
     pub(crate) pending_avatar_pick: bool,
     /// Export de conversation demandé : sélecteur natif ouvert à la frame suivante.
@@ -477,6 +483,11 @@ impl AbcomApp {
             .collect();
         let (alias_to_char, aliases) = emoji_picker::build_emoji_shortcode_index(&characters);
         let (picker_tx, picker_rx) = std::sync::mpsc::channel();
+        let profile_name_input = state
+            .lock_safe()
+            .my_display_name
+            .clone()
+            .unwrap_or_default();
         // Préférences persistées (table kv).
         let (
             notifications,
@@ -609,6 +620,9 @@ impl AbcomApp {
             gpu_backend_confirmed: false,
             avatar_textures: std::collections::HashMap::new(),
             avatar_sent_to: std::collections::HashSet::new(),
+            profile_sent_to: std::collections::HashSet::new(),
+            profile_name_input,
+            profile_name_invalid: false,
             pending_avatar_pick: false,
             pending_export: false,
             hover_toolbar_target: None,

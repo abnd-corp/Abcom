@@ -8,6 +8,9 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 ## [Non publié]
 
 ### Ajouté
+- Nom affiché modifiable dans Paramètres → Profil, annoncé aux pairs. Le nom de session, qui reste l'identité, s'affiche en petit à côté dès qu'ils diffèrent (barre latérale, en-têtes, participants, notifications) : impossible de se faire passer pour un collègue en prenant son nom
+
+### Ajouté
 - Paramètres → Notifications : notifications système, aperçu du message, son, pastille de non-lus et clignotement se règlent chacun, avec une notification d'essai. Tout est actif par défaut
 - Pastille du nombre de non-lus sur l'icône de l'application : Dock macOS, surimpression rouge sur la barre des tâches Windows, lanceurs Linux compatibles (KDE Plasma, Ubuntu Dock, Dash to Dock)
 - La fenêtre clignote dans la barre des tâches (rebond dans le Dock sous macOS) à l'arrivée d'un message quand elle est au second plan ou réduite

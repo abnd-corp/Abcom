@@ -229,6 +229,9 @@ catalog! {
     NOM_D_ORIGINE => ("Nom d'origine", "Original name"),
     ALIAS_VIDE_RETIRER => ("Alias (vide = retirer)", "Alias (empty = remove)"),
     ENREGISTRER => ("Enregistrer", "Save"),
+    NOM_AFFICHE => ("Nom affiché", "Display name"),
+    NOM_AFFICHE_INVALIDE => ("Nom invalide : 1 à 32 caractères, sur une seule ligne.", "Invalid name: 1 to 32 characters, on a single line."),
+    NOM_DE_SESSION_MODELE => ("Nom de session : {session}. Il ne change pas et s'affiche en petit à côté de votre nom, pour qu'on ne puisse pas se faire passer pour quelqu'un d'autre.", "Session name: {session}. It never changes and appears in small type next to your name, so nobody can pass themselves off as someone else."),
     RETIRER_L_ALIAS => ("Retirer l'alias", "Remove alias"),
     CLE_D_IDENTITE_MODIFIEE => ("Clé d'identité modifiée", "Identity key changed"),
     LA_CLE_DE_CE_PAIR_NE => ("La clé de ce pair ne correspond plus à celle enregistrée. \

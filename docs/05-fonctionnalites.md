@@ -102,6 +102,10 @@ Création par le `+` de la barre latérale (validation du nom en direct, cases �
 - **Images** : vignette dans le fil (360×300 max, ratio préservé), visionneuse plein écran au clic.
 - **GIF, mèmes, stickers** : sélecteur Klipy à trois onglets (recherche avec anti-rebond de 300 ms, scroll infini). Le GIF est transmis **par URL** : chaque pair le charge depuis le CDN Klipy. Nécessite la clé `ABCOM_KLIPY_API_KEY` ; sans elle, le bouton GIF affiche une notification au lieu du sélecteur. Attribution « Powered by KLIPY » dans le pied du sélecteur, crédits détaillés dans Paramètres.
 
+## Nom affiché
+
+Chacun peut choisir son nom affiché dans Paramètres → Profil ; par défaut, c'est son nom de session (celui du compte de l'ordinateur), qui reste l'identité et ne change pas. Dès que les deux diffèrent, le nom de session s'affiche en petit et discret à côté du nom choisi : dans la barre latérale, l'en-tête de la conversation, l'en-tête des messages, la liste des participants et les notifications. Prendre le nom d'un collègue ne suffit donc pas à se faire passer pour lui, d'autant que changer de nom de session est difficile, voire impossible en entreprise. Le nom (1 à 32 caractères, une seule ligne) est annoncé aux pairs à leur découverte et à chaque changement, et conservé au redémarrage ; un alias local donné à un pair reste prioritaire chez soi.
+
 ## Avatars et alias
 
 Chaque utilisateur peut choisir un avatar (PNG/JPEG ; l'import SVG existe derrière la feature Cargo `avatar-svg`, désactivée par défaut car elle embarque resvg). L'avatar est normalisé en 256×256 et annoncé aux pairs à la découverte. On peut donner un alias local à un pair (« Alice compta »), stocké en base et jamais transmis.

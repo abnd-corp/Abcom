@@ -45,7 +45,7 @@ impl AbcomApp {
 
         // Avatar courant (texture chargée paresseusement) calculé avant la
         // fenêtre pour éviter un double emprunt de `self` dans la closure.
-        let my_name = self.state.lock_safe().my_username.clone();
+        let my_name = self.state.lock_safe().my_display_name().to_string();
         let avatar_texture = self.avatar_texture(ctx, &my_name);
         let has_avatar = self.state.lock_safe().my_avatar.is_some();
         let mut pick_avatar = false;
@@ -217,6 +217,8 @@ impl AbcomApp {
                 });
             });
         });
+        ui.add_space(16.0);
+        self.render_display_name_editor(ui);
         action
     }
 

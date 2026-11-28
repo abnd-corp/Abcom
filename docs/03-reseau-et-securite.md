@@ -71,6 +71,7 @@ Tous les échanges de chat sont des `NetworkPacket` (enum JSON taggé, [message/
 | `ReadReceipt` | Accusé de lecture d'un message privé |
 | `Reaction` | Ajout ou retrait d'une réaction emoji |
 | `Avatar` | Annonce de l'avatar de l'expéditeur |
+| `Profile` | Nom affiché choisi par l'expéditeur (vide : son nom de session) ; refusé s'il ne vient pas du pair authentifié. Une version antérieure l'ignore, sans couper la connexion |
 
 La version de protocole vaut **3** depuis le passage des salons à un identifiant immuable : cet identifiant entre dans le hash des messages, donc un pair resté en version 2 calculerait des hashs différents et ses accusés ne correspondraient à rien. Un pair d'une version différente est rejeté au `Hello`.
 
