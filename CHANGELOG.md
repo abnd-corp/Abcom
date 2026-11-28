@@ -7,6 +7,18 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ## [Non publié]
 
+### Ajouté
+- Bouton discret « Redémarrer pour mettre à jour » à droite de l'en-tête de la conversation et dans le menu du tray, seulement quand une version attend ; message une fois la nouvelle version confirmée, ou après un retour arrière
+
+### Ajouté
+- Installation des mises à jour au même emplacement, sans droits administrateur ni alerte : la version courante devient une copie de secours cachée, la nouvelle s'ouvre au prochain lancement. « Redémarrer maintenant » laisse l'ancienne version superviser la nouvelle ; un échec ou deux démarrages ratés restaurent l'ancienne version et la base d'avant la mise à jour
+
+### Ajouté
+- Recherche des mises à jour sur les releases GitHub (instance principale d'une release, au démarrage puis toutes les six heures environ) : la version suivante est téléchargée, vérifiée par sa signature minisign et essayée avant d'être déclarée prête. Paramètres → Général → Mises à jour : version, réglage automatique, recherche manuelle et état. Flatpak, Nix et les emplacements non modifiables indiquent la marche à suivre
+
+### Sécurité
+- Chaque fichier de release est signé avec minisign par une clé réservée à la CI de release ; la publication échoue si le tag n'est pas sur `main` ou si une signature ne se vérifie pas. Base de la mise à jour automatique
+
 ## [1.0.0-beta.3] — 2026-11-25
 
 Première release publiée sur GitHub : installateur et archive Windows, app macOS et cask Homebrew, AppImage, Flatpak et archive Linux, manifeste WinGet, flake Nix. Binaires non signés, par décision ([ADR 0002](docs/adr/0002-no-code-signing.fr.md)).

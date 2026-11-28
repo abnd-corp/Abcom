@@ -29,6 +29,7 @@ class RecipeTests(unittest.TestCase):
             self.assertIn("InstallerType: inno", manifest)
             self.assertNotIn("Application Support", cask)
             self.assertNotIn("zap", cask)
+            self.assertIn("auto_updates true", cask)
 
     def test_missing_artifacts_do_not_produce_a_fictitious_package(self):
         with tempfile.TemporaryDirectory() as directory:
