@@ -209,6 +209,8 @@ For 11.10, use a disposable copy of a real older database containing a group and
 | 12.32 | License at 100/160%, scroll to end | Scaled text, natural wrapping, no horizontal clipping | P1 |
 | 12.33 | Every family, `*italic*` and `***bold italic***`, accents, light/dark themes | True styles where available; Lexend identifies its synthetic slant | P1 |
 | 12.34 | Import a font, associate bold/italic/bold italic via Font styles, restart and replace a style | Choices and styles persist; wrong family/style or invalid files leave existing styles intact | P1 |
+| 12.37 | Install release N, publish a signed N+1, wait for the check | “Restart to update” in the header and tray, no system prompt or administrator request; clicking opens N+1, which says so | P0 |
+| 12.38 | Publish a version that crashes at startup, restart to update | Previous version and database restored, failure message, version skipped afterwards | P0 |
 
 ## 13. Platform-specific checks
 

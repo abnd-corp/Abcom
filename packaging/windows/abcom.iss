@@ -37,6 +37,12 @@ LicenseFile=..\..\LICENSE
 [Files]
 Source: "{#BinaryPath}"; DestDir: "{app}"; Flags: ignoreversion
 
+[UninstallDelete]
+; Leftovers of an in-place update (backup, incoming or refused version).
+Type: files; Name: "{app}\.abcom.exe.old"
+Type: files; Name: "{app}\.abcom.exe.new"
+Type: files; Name: "{app}\.abcom.exe.failed"
+
 [Icons]
 Name: "{autoprograms}\Abcom"; Filename: "{app}\abcom.exe"; WorkingDir: "{app}"
 

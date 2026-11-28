@@ -121,6 +121,14 @@ Chaque utilisateur peut choisir un avatar (PNG/JPEG ; l'import SVG existe derri�
 - Sous Linux sans tray disponible, la croix quitte normalement.
 - Sous Linux, hors Flatpak et sans paquet qui la fournit, l'application installe son entrée de menu `abcom.desktop` et son icône dans `~/.local/share` : sous Wayland, c'est ce qui permet à GNOME et KDE d'afficher son logo dans la barre de titre et la liste des fenêtres.
 
+## Mise à jour automatique
+
+L'instance principale d'une release cherche une nouvelle version sur les releases GitHub deux minutes après le démarrage, puis toutes les six heures environ. Elle la télécharge, vérifie sa signature minisign et essaie le nouveau binaire (`--version`) avant de l'installer **au même emplacement, sans droits administrateur** : l'installation actuelle devient une copie de secours cachée (`.abcom.exe.old`, `.Abcom.app.old`…), la nouvelle prend sa place. Raccourcis, démarrage automatique et Dock restent valides, et le prochain lancement ouvre déjà la nouvelle version.
+
+Quand une version attend, un bouton discret « Redémarrer pour mettre à jour » apparaît à droite de l'en-tête de la conversation, et la même entrée en tête du menu du tray (l'application vit souvent réduite). Ni fenêtre, ni notification système, ni son. Ce bouton, comme « Redémarrer maintenant » dans Paramètres → Général → Mises à jour, ferme l'application : l'ancienne version, restée en copie de secours, attend la libération des ports, lance la nouvelle et la surveille. Si elle s'arrête en échec, ou rate deux démarrages, l'ancienne version et la base de données d'avant la mise à jour sont restaurées, et cette version est écartée jusqu'à la suivante. Au bout de dix secondes de fonctionnement, la mise à jour est confirmée, la copie de secours supprimée, et un message rappelle la nouvelle version ; après un retour arrière, un message l'explique.
+
+Flatpak, Nix, une app lancée depuis l'image disque et un dossier non modifiable affichent la marche à suivre au lieu de s'installer. Sous Windows, la version affichée par Paramètres → Applications et WinGet suit la mise à jour ; le cask Homebrew déclare `auto_updates`.
+
 ## Paramètres
 
 Langue FR/EN (choix de session, retour au français au démarrage), format des notifications, autostart, profil (pseudo, avatar, empreinte de clé, état de la passphrase de salon), stockage, apparence (ci-dessous), crédits et licences. La fenêtre garde la taille de la fenêtre de l'application au plus : trop petite, elle défile.

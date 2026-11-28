@@ -76,6 +76,7 @@ fn test_app() -> AbcomApp {
             send_media_tx,
             media_offer_rx,
             trust: Arc::new(TrustStore::new(HashMap::new(), None)),
+            update: None,
         },
     )
 }
@@ -442,4 +443,56 @@ fn settings_window_keeps_its_size_on_a_large_screen() {
         rect.width() >= 760.0 && rect.height() >= 560.0,
         "sur grand écran la fenêtre garde sa taille nominale : {rect:?}"
     );
+}
+
+/// Le bouton « Redémarrer pour mettre à jour » n'existe qu'avec une version installée en attente.
+#[test]
+fn restart_to_update_button_appears_only_when_a_version_is_ready() {
+    use crate::update::{UpdateHandle, UpdateStatus};
+    use egui_kittest::kittest::Queryable as _;
+
+    let label = i18n::MAJ_BOUTON.get(UiLanguage::French);
+    for (status, expected) in [
+        (UpdateStatus::UpToDate, false),
+        (
+            UpdateStatus::Ready {
+                version: "1.0.0-beta.5".into(),
+                page: "https://github.com/abnd-corp/Abcom/releases/tag/v1.0.0-beta.5".into(),
+            },
+            true,
+        ),
+    ] {
+        let mut app = test_app();
+        app.update = Some(UpdateHandle::fixed(status));
+        let ready = std::cell::Cell::new(false);
+        let mut harness = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(900.0, 400.0))
+            .build_ui(move |root| {
+                if !ready.get() {
+                    crate::ui::appearance::apply(
+                        root.ctx(),
+                        crate::ui::themes::BuiltinTheme::Classic,
+                        &Default::default(),
+                    );
+                    ready.set(true);
+                    return;
+                }
+                {
+                    let s = app.state.lock().unwrap();
+                    app.sidebar_cache.refresh(&s);
+                    app.chat_cache.refresh(
+                        &s,
+                        app.ui_language,
+                        &app.emoji.map,
+                        true,
+                        &crate::ui::theme::ResolvedTheme::classic(),
+                    );
+                }
+                app.show_central_panel(root);
+            });
+        for _ in 0..3 {
+            harness.step();
+        }
+        assert_eq!(harness.query_by_label(label).is_some(), expected, "{label}");
+    }
 }

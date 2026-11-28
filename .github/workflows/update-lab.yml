@@ -1,0 +1,51 @@
+name: Banc d'essai de la mise à jour
+
+# Rejoue la mise à jour automatique de bout en bout (scripts/update_lab.py) : N → N+1 par le
+# superviseur, puis version cassée → retour arrière. Même code qu'en release, servi en local.
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - src/update/**
+      - src/main.rs
+      - src/ui/updates.rs
+      - scripts/update_lab.py
+      - scripts/sign_release.sh
+      - scripts/package_macos.py
+      - Cargo.toml
+      - Cargo.lock
+      - .github/workflows/update-lab.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lab:
+    name: Banc ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ubuntu 24.04 : première image avec le paquet minisign, comme le job de publication.
+        os: [ubuntu-24.04, macos-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: stable
+      - name: Dépendances (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y minisign libasound2-dev libxkbcommon-dev libxkbcommon-x11-0 libx11-dev libxcursor-dev libxi-dev libxrandr-dev libvulkan1 mesa-vulkan-drivers libgl1-mesa-dri xvfb xauth dbus-x11
+      - name: Dépendances (macOS)
+        if: runner.os == 'macOS'
+        run: brew install minisign
+      - name: Scénario complet (Linux, X virtuel)
+        if: runner.os == 'Linux'
+        run: dbus-run-session -- xvfb-run -a python3 scripts/update_lab.py
+      - name: Scénario complet (macOS)
+        if: runner.os == 'macOS'
+        run: python3 scripts/update_lab.py
