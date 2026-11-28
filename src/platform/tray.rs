@@ -620,7 +620,7 @@ fn paint_badge_dot(image: &mut image::RgbaImage, color: [u8; 3]) {
 
 /// Barre des menus macOS avec non-lus : un template ne peut pas être rouge, donc une icône
 /// colorée — logo de la couleur du texte de la barre (clair ou sombre) et pastille rouge.
-#[cfg(feature = "tray")]
+#[cfg(all(feature = "tray", any(target_os = "macos", test)))]
 pub(crate) fn macos_unread_image(dark_menu_bar: bool) -> Option<image::RgbaImage> {
     let (mut image, _) = tray_images(true, 36)?;
     let ink = if dark_menu_bar { 255 } else { 0 };
