@@ -14,5 +14,8 @@ mkdir -p "$(dirname "$output")"
 lipo -create -output "$output" \
     "target/aarch64-apple-darwin/release/abcom" \
     "target/x86_64-apple-darwin/release/abcom"
-lipo "$output" -verify_arch arm64 x86_64
+# Une architecture par appel : les versions récentes de lipo refusent la liste.
+for arch in arm64 x86_64; do
+    lipo "$output" -verify_arch "$arch"
+done
 lipo -info "$output"
