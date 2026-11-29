@@ -77,6 +77,28 @@ pub(crate) fn init_notifications(
     let _ = data_dir;
 }
 
+/// Le système refuse les notifications d'Abcom (macOS : refus mémorisé, jamais redemandé).
+pub(crate) fn notifications_blocked() -> bool {
+    #[cfg(target_os = "macos")]
+    return macos::blocked();
+    #[cfg(not(target_os = "macos"))]
+    false
+}
+
+/// Relit l'autorisation auprès du système ; la réponse arrive en arrière-plan et réveille
+/// l'interface. À appeler quand on affiche le réglage, pas à chaque image.
+pub(crate) fn refresh_notification_permission() {
+    #[cfg(target_os = "macos")]
+    macos::refresh_permission();
+}
+
+/// Réglage système des notifications d'Abcom, à ouvrir quand elles sont refusées.
+pub(crate) const SYSTEM_NOTIFICATION_SETTINGS: Option<&str> = if cfg!(target_os = "macos") {
+    Some("x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=corp.abnd.abcom")
+} else {
+    None
+};
+
 /// Conversation de la dernière notification cliquée, une seule fois.
 pub(crate) fn take_clicked_conversation() -> Option<Conversation> {
     CLICKED.lock_safe().take()
@@ -223,9 +245,10 @@ mod macos {
         MainThreadMarker, NSBundle, NSError, NSObject, NSObjectProtocol, NSString,
     };
     use objc2_user_notifications::{
-        UNAuthorizationOptions, UNMutableNotificationContent, UNNotification,
-        UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationResponse,
-        UNUserNotificationCenter, UNUserNotificationCenterDelegate,
+        UNAuthorizationOptions, UNAuthorizationStatus, UNMutableNotificationContent,
+        UNNotification, UNNotificationPresentationOptions, UNNotificationRequest,
+        UNNotificationResponse, UNNotificationSettings, UNUserNotificationCenter,
+        UNUserNotificationCenterDelegate,
     };
 
     define_class!(
@@ -272,6 +295,34 @@ mod macos {
         Some(UNUserNotificationCenter::currentNotificationCenter())
     }
 
+    /// Refus constaté du système : l'interface le signale, avec le chemin du réglage.
+    static BLOCKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    pub(super) fn blocked() -> bool {
+        BLOCKED.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    fn set_blocked(blocked: bool) {
+        let changed = BLOCKED.swap(blocked, std::sync::atomic::Ordering::Relaxed) != blocked;
+        if changed {
+            if let Some(ctx) = super::UI.get().and_then(|ui| ui.get()) {
+                ctx.request_repaint();
+            }
+        }
+    }
+
+    pub(super) fn refresh_permission() {
+        let Some(center) = center() else {
+            return;
+        };
+        let done = RcBlock::new(|settings: std::ptr::NonNull<UNNotificationSettings>| {
+            // SAFETY : réglages valides fournis par le système pour la durée de l'appel.
+            let status = unsafe { settings.as_ref() }.authorizationStatus();
+            set_blocked(status == UNAuthorizationStatus::Denied);
+        });
+        center.getNotificationSettingsWithCompletionHandler(&done);
+    }
+
     pub(super) fn init_notifications() {
         let Some(center) = center() else {
             tracing::warn!("hors d'un bundle .app : pas de notification système sous macOS");
@@ -284,6 +335,7 @@ mod macos {
         // Le centre ne garde qu'une référence faible : le délégué vit autant que l'application.
         std::mem::forget(delegate);
         let done = RcBlock::new(|granted: Bool, error: *mut NSError| {
+            set_blocked(!granted.as_bool());
             if granted.as_bool() {
                 tracing::info!("notifications macOS autorisées");
             } else {

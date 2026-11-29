@@ -189,6 +189,8 @@ catalog! {
     NOTIF_ESSAYER => ("Envoyer une notification d'essai", "Send a test notification"),
     NOTIF_ESSAI_TEXTE => ("Les notifications d'Abcom fonctionnent.", "Abcom notifications are working."),
     MESSAGES_NON_LUS => ("Messages non lus", "Unread messages"),
+    NOTIF_BLOQUEES => ("Le système bloque les notifications d'Abcom : rien ne s'affichera tant qu'elles ne sont pas autorisées dans ses réglages.", "The system blocks Abcom notifications: nothing will show until they are allowed in its settings."),
+    NOTIF_OUVRIR_REGLAGES => ("Ouvrir les réglages de notifications", "Open notification settings"),
     DEMARRAGE => ("Démarrage", "Startup"),
     ENVOI_DES_MESSAGES => ("Envoi des messages", "Sending messages"),
     ENVOI_AUTRES_COMBINAISONS => ("Les autres combinaisons avec Entrée vont à la ligne.", "Other combinations with Enter start a new line."),
