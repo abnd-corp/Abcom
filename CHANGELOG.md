@@ -8,7 +8,7 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 ## [Non publié]
 
 ### Ajouté
-- Nom affiché modifiable dans Paramètres → Profil, annoncé aux pairs. Le nom de session, qui reste l'identité, s'affiche en petit à côté dès qu'ils diffèrent (barre latérale, en-têtes, participants, notifications) : impossible de se faire passer pour un collègue en prenant son nom
+- Nom affiché modifiable dans Paramètres → Profil, annoncé aux pairs. Le nom de session, qui reste l'identité, s'affiche en petit dès qu'ils diffèrent (liste des conversations, participants, notifications) : impossible de se faire passer pour un collègue en prenant son nom. Un clic sur la photo ou le nom d'un auteur ouvre sa fiche avec les deux noms ; l'indicateur de frappe utilise le nom choisi
 
 ### Ajouté
 - Paramètres → Notifications : notifications système, aperçu du message, son, pastille de non-lus et clignotement se règlent chacun, avec une notification d'essai. Tout est actif par défaut

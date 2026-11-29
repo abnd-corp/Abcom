@@ -111,3 +111,22 @@ fn receipt_status_ranks_failure_first_then_read_over_delivered() {
     );
     assert!(ReceiptStatus::Read > ReceiptStatus::Delivered);
 }
+
+#[test]
+fn typing_indicator_uses_chosen_names() {
+    let mut s = state();
+    s.apply_profile(&crate::message::ProfileAnnounce {
+        from: "zoe".into(),
+        display_name: "Zoé Martin".into(),
+    });
+    s.typing_users
+        .insert("zoe".into(), std::time::SystemTime::now());
+    s.typing_users
+        .insert("adam".into(), std::time::SystemTime::now());
+    let mut cache = SidebarCache::default();
+    cache.refresh(&s);
+    assert_eq!(
+        cache.typing,
+        vec!["Zoé Martin".to_string(), "adam".to_string()]
+    );
+}

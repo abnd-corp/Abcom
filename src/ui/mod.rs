@@ -263,6 +263,8 @@ pub(crate) struct ModalsState {
     pub(crate) delete_conversation_target: Option<String>,
     pub(crate) settings_open: bool,
     pub(crate) settings_tab: SettingsTab,
+    /// Fiche d'un utilisateur ouverte (nom de session).
+    pub(crate) profile_card: Option<String>,
     /// L'autorisation système des notifications est à relire (onglet ouvert, retour d'une
     /// autre application comme Réglages Système).
     pub(crate) notification_permission_stale: bool,
@@ -582,6 +584,7 @@ impl AbcomApp {
                 shortcode_selected: 0,
             },
             modals: ModalsState {
+                profile_card: None,
                 notification_permission_stale: true,
                 participants_open: false,
                 group_modal_open: false,
