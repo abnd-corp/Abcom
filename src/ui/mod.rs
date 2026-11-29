@@ -262,6 +262,9 @@ pub(crate) struct ModalsState {
     pub(crate) delete_conversation_target: Option<String>,
     pub(crate) settings_open: bool,
     pub(crate) settings_tab: SettingsTab,
+    /// L'autorisation système des notifications est à relire (onglet ouvert, retour d'une
+    /// autre application comme Réglages Système).
+    pub(crate) notification_permission_stale: bool,
     /// Pair dont la clé a changé (TOFU `Mismatch`) et clé qu'il a présentée :
     /// la modale propose de ré-épingler **celle-ci**. None = aucune alerte.
     pub(crate) key_mismatch: Option<(String, Vec<u8>)>,
@@ -568,6 +571,7 @@ impl AbcomApp {
                 shortcode_selected: 0,
             },
             modals: ModalsState {
+                notification_permission_stale: true,
                 participants_open: false,
                 group_modal_open: false,
                 group_name_input: String::new(),
@@ -1214,6 +1218,7 @@ impl eframe::App for AbcomApp {
         // avoir quitté la conversation et y être revenu — `switch_conversation`
         // était le seul déclencheur.
         if self.window_focused && !was_focused {
+            self.modals.notification_permission_stale = true;
             let conv = self.state.lock_safe().selected_conversation.clone();
             self.send_read_receipts_for_conversation(conv.clone());
             if let Some(conv) = conv {
