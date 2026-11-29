@@ -40,6 +40,7 @@ impl AbcomApp {
             self.show_conversation_header(ui);
 
             self.show_participants_window(ctx);
+            self.show_profile_card(ctx);
             self.show_rename_contact_modal(ctx);
             self.show_delete_conversation_modal(ctx);
             self.show_key_mismatch_alert(ctx);
@@ -149,6 +150,7 @@ impl AbcomApp {
 
                     let mut reaction_clicked: Option<String> = None;
                     let mut reply_quote_clicked = false;
+                    let mut profile_clicked = false;
                     let mut collapse_toggled = false;
                     let expanded = self.expanded_messages.contains(&hash);
 
@@ -198,15 +200,24 @@ impl AbcomApp {
                                 let avatar = author_avatars
                                     .get(&msg.from)
                                     .and_then(|texture| texture.as_ref());
-                                super::avatar::show_avatar(
+                                let avatar_rect = super::avatar::show_avatar(
                                     ui,
                                     avatar,
                                     &row.display_name,
                                     AVATAR_SIZE,
-                                );
+                                )
+                                .rect;
+                                profile_clicked |= ui
+                                    .interact(
+                                        avatar_rect,
+                                        ui.scope_id().with(("auteur", hash)),
+                                        egui::Sense::click(),
+                                    )
+                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                    .clicked();
                                 ui.add_space(AVATAR_GUTTER);
                                 ui.vertical(|ui| {
-                                    render_message_header(
+                                    profile_clicked |= render_message_header(
                                         ui,
                                         &row.display_name,
                                         &row.header_time,
@@ -397,6 +408,9 @@ impl AbcomApp {
                     if let Some(emoji) = reaction_clicked {
                         self.send_reaction(hash, &emoji);
                     }
+                    if profile_clicked {
+                        self.modals.profile_card = Some(msg.from.clone());
+                    }
                     if reply_quote_clicked {
                         if let Some(target) = msg.reply_to {
                             self.scroll_to_message = Some(target);
@@ -461,7 +475,7 @@ impl AbcomApp {
     }
 
     /// Titre de la conversation, avec « N membres » en sous-titre pour un salon.
-    fn show_conversation_header(&self, ui: &mut egui::Ui) {
+    fn show_conversation_header(&mut self, ui: &mut egui::Ui) {
         let selected_conv: Option<String> = self.chat_cache.conversation().map(str::to_string);
 
         // Salon sélectionné : la clé porte l'identifiant, jamais le libellé.
@@ -480,7 +494,7 @@ impl AbcomApp {
                 .clone()
                 .unwrap_or_else(|| self.t(i18n::TOUS_2).to_string()),
         };
-        // Sous-titre « N membres » sous le titre.
+        // Sous-titre « N membres » sous le titre d'un salon.
         let group_subtitle = selected_group.map(|g| {
             let n = g.members.len();
             if n > 1 {
@@ -490,10 +504,23 @@ impl AbcomApp {
             }
         });
 
+        let private_peer = self.chat_cache.private_peer.clone();
         ui.horizontal(|ui| {
             ui.add_space(8.0);
             ui.vertical_centered(|ui| {
-                ui.heading(&conversation_title);
+                // Conversation privée : le nom ouvre la fiche du pair.
+                let title = egui::Label::new(egui::RichText::new(&conversation_title).heading());
+                if let Some(peer) = &private_peer {
+                    let clicked = ui
+                        .add(title.sense(egui::Sense::click()))
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .clicked();
+                    if clicked {
+                        self.modals.profile_card = Some(peer.clone());
+                    }
+                } else {
+                    ui.add(title);
+                }
                 if let Some(subtitle) = &group_subtitle {
                     ui.label(egui::RichText::new(subtitle).small().weak());
                 }
@@ -544,7 +571,7 @@ impl AbcomApp {
                     ui.separator();
                     if sel_conv.is_none() {
                         for peer in peers.iter() {
-                            ui.label(&peer.username);
+                            ui.label(self.user_label(&peer.username));
                         }
                         if peers.is_empty() {
                             ui.label(self.t(i18n::AUCUN_PARTICIPANT_CONNECTE));
@@ -556,7 +583,7 @@ impl AbcomApp {
                             let online = *member == my_name2
                                 || peers.iter().any(|p| p.username == *member && p.online);
                             let dot = if online { "🟢" } else { "🔴" };
-                            let mut line = format!("{dot} {member}");
+                            let mut line = format!("{dot} {}", self.user_label(member));
                             if *member == group.owner {
                                 line.push_str(" 👑");
                             }
@@ -567,9 +594,13 @@ impl AbcomApp {
                             ui.label(line);
                         }
                     } else {
-                        ui.label(format!("{} ({})", my_name2, self.t(i18n::VOUS_3)));
+                        ui.label(format!(
+                            "{} ({})",
+                            self.user_label(&my_name2),
+                            self.t(i18n::VOUS_3)
+                        ));
                         if let Some(peer) = sel_conv {
-                            ui.label(&peer);
+                            ui.label(self.user_label(&peer));
                         }
                     }
                 });

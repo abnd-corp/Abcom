@@ -142,6 +142,8 @@ pub(crate) struct ChatCache {
     pub(crate) multi_person: bool,
     /// Nom d'affichage du pair en 1-à-1 (titre de la conversation).
     pub(crate) private_peer_display: Option<String>,
+    /// Nom de session du pair de la conversation privée, pour ouvrir sa fiche.
+    pub(crate) private_peer: Option<String>,
     /// URLs des GIFs présents dans le fil (éviction du cache d'images egui
     /// quand ils en sortent).
     pub(crate) gif_urls: HashSet<String>,
@@ -202,6 +204,10 @@ impl ChatCache {
             .as_deref()
             .filter(|c| !c.starts_with('#'))
             .map(|user| s.peer_display_name(user));
+        self.private_peer = s
+            .selected_conversation
+            .clone()
+            .filter(|c| !c.starts_with('#'));
 
         let messages = s.get_conversation_messages();
 
@@ -403,6 +409,8 @@ pub(crate) struct SidebarCache {
     pub(crate) typing: Vec<String>,
     pub(crate) selected_conversation: Option<String>,
     pub(crate) my_username: String,
+    /// Notre nom affiché (choisi, sinon le nom de session).
+    pub(crate) my_display_name: String,
     /// Le pair de la conversation 1-à-1 sélectionnée est-il en ligne
     /// (toujours vrai pour « Tous » et les groupes).
     pub(crate) selected_peer_online: bool,
@@ -449,9 +457,17 @@ impl SidebarCache {
             .iter()
             .map(|&i| s.is_pinned(&AppState::group_conv_key(&s.groups[i].id)))
             .collect();
-        self.typing = s.typing_users_list();
+        // Les noms choisis, pas les noms de session, triés pour un affichage stable.
+        let mut typing: Vec<String> = s
+            .typing_users_list()
+            .iter()
+            .map(|user| s.peer_display_name(user))
+            .collect();
+        typing.sort();
+        self.typing = typing;
         self.selected_conversation = s.selected_conversation.clone();
         self.my_username = s.my_username.clone();
+        self.my_display_name = s.my_display_name().to_string();
         self.selected_peer_online = match &s.selected_conversation {
             None => true,
             Some(conv) if conv.starts_with('#') => true,

@@ -266,6 +266,11 @@ async fn test_forged_authors_and_wrong_recipients_are_rejected() {
             from: "mallory".to_string(),
             png: Vec::new(),
         }),
+        // Un pair ne peut pas annoncer le nom affiché d'un autre.
+        NetworkPacket::Profile(crate::message::ProfileAnnounce {
+            from: "mallory".to_string(),
+            display_name: "Serveur".to_string(),
+        }),
         NetworkPacket::Reaction(ReactionEvent {
             message_hash: 1,
             emoji: "x".to_string(),

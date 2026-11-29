@@ -102,16 +102,26 @@ Création par le `+` de la barre latérale (validation du nom en direct, cases �
 - **Images** : vignette dans le fil (360×300 max, ratio préservé), visionneuse plein écran au clic.
 - **GIF, mèmes, stickers** : sélecteur Klipy à trois onglets (recherche avec anti-rebond de 300 ms, scroll infini). Le GIF est transmis **par URL** : chaque pair le charge depuis le CDN Klipy. Nécessite la clé `ABCOM_KLIPY_API_KEY` ; sans elle, le bouton GIF affiche une notification au lieu du sélecteur. Attribution « Powered by KLIPY » dans le pied du sélecteur, crédits détaillés dans Paramètres.
 
+## Nom affiché
+
+Chacun peut choisir son nom affiché dans Paramètres → Profil ; par défaut, c'est son nom de session (celui du compte de l'ordinateur), qui reste l'identité et ne change pas. Le fil et l'en-tête de la conversation n'affichent que le nom choisi. Dès que les deux diffèrent, le nom de session s'affiche en petit et discret sous le nom dans la liste des conversations, et à côté dans la liste des participants et les notifications. Un clic sur la photo ou le nom d'un auteur, ou sur le titre d'une conversation privée, ouvre sa fiche : photo, nom choisi, nom de session, alias qu'on lui a donné et présence. L'indicateur « en train d'écrire » utilise les noms choisis. Prendre le nom d'un collègue ne suffit donc pas à se faire passer pour lui, d'autant que changer de nom de session est difficile, voire impossible en entreprise. Le nom (1 à 32 caractères, une seule ligne) est annoncé aux pairs à leur découverte et à chaque changement, et conservé au redémarrage ; un alias local donné à un pair reste prioritaire chez soi.
+
 ## Avatars et alias
 
 Chaque utilisateur peut choisir un avatar (PNG/JPEG ; l'import SVG existe derrière la feature Cargo `avatar-svg`, désactivée par défaut car elle embarque resvg). L'avatar est normalisé en 256×256 et annoncé aux pairs à la découverte. On peut donner un alias local à un pair (« Alice compta »), stocké en base et jamais transmis.
 
 ## Notifications et présence
 
-- Fenêtre visible : toast interne + son (thread audio unique, lancé au premier bip).
-- Fenêtre cachée ou minimisée : **notification système native** (macOS, Windows, Linux/D-Bus), avec deux formats réglables : aperçu (`Alice : début du message…`, défaut) ou discret (`Nouveau message de Alice`).
-- Badge non-lus sur l'icône du tray ; compteurs par conversation dans la barre latérale, remis à zéro à l'ouverture.
-- Sourdine par conversation (privée ou salon).
+Tout se règle dans Paramètres → Notifications ; chaque signal est actif par défaut.
+
+- Fenêtre active : toast interne, et un son si le message arrive dans une autre conversation que celle ouverte (thread audio unique, lancé au premier bip).
+- Fenêtre derrière une autre application, réduite ou repliée dans le tray : **notification système native** au nom d'Abcom (macOS, Windows, Linux/D-Bus), avec aperçu du message (`Alice` / `début du message…`, défaut) ou discrète (`Nouveau message`), et le son d'Abcom. Les notifications du système restent silencieuses : un seul son, celui qu'on règle.
+- Fenêtre au second plan ou réduite : la fenêtre **attire l'attention**, clignotement dans la barre des tâches (Windows, Linux) ou rebond de l'icône dans le Dock (macOS).
+- **Pastille** du nombre de non-lus sur l'icône de l'application : Dock (macOS), surimpression rouge sur le bouton de la barre des tâches (Windows), compteur des lanceurs compatibles (KDE Plasma, Ubuntu Dock, Dash to Dock), et pastille du tray. Compteurs par conversation dans la barre latérale, remis à zéro à l'ouverture.
+- Sourdine par conversation (privée, salon ou « Tous ») par clic droit, conservée au redémarrage : ni son, ni notification, ni clignotement.
+- Un clic sur une notification système ramène la fenêtre sur sa conversation, comme Discord ou WhatsApp.
+- « Envoyer une notification d'essai » vérifie que le système autorise les notifications d'Abcom. Sous macOS, l'autorisation est demandée au premier lancement ; refusée, macOS ne la redemande plus jamais : l'onglet Notifications le signale alors, avec un bouton qui ouvre Réglages Système → Notifications → Abcom et n'existe que pour l'app empaquetée (`Abcom.app`) : `make run2` lance donc de vrais bundles.
+- Pastilles lisibles à toutes les échelles : dans la barre latérale, une pilule à la taille du texte, à côté de l'épingle (visible si la conversation est épinglée ou survolée) ; dans le tray, un disque rouge d'environ 40 % de l'icône, avec sous macOS une icône colorée tant qu'il reste des non-lus (une icône « template » ne peut pas être rouge).
 
 ## Mode résident
 
@@ -123,7 +133,7 @@ Chaque utilisateur peut choisir un avatar (PNG/JPEG ; l'import SVG existe derri�
 
 ## Paramètres
 
-Langue FR/EN (choix de session, retour au français au démarrage), format des notifications, autostart, profil (pseudo, avatar, empreinte de clé, état de la passphrase de salon), stockage, apparence (ci-dessous), crédits et licences. La fenêtre garde la taille de la fenêtre de l'application au plus : trop petite, elle défile.
+Langue FR/EN (choix de session, retour au français au démarrage), combinaison d'envoi des messages, notifications (onglet dédié), autostart, profil (pseudo, avatar, empreinte de clé, état de la passphrase de salon), stockage, apparence (ci-dessous), crédits et licences. La fenêtre garde la taille de la fenêtre de l'application au plus : trop petite, elle défile.
 
 ### Apparence
 

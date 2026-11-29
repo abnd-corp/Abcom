@@ -7,6 +7,21 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ## [Non publié]
 
+### Ajouté
+- Nom affiché modifiable dans Paramètres → Profil, annoncé aux pairs. Le nom de session, qui reste l'identité, s'affiche en petit dès qu'ils diffèrent (liste des conversations, participants, notifications) : impossible de se faire passer pour un collègue en prenant son nom. Un clic sur la photo ou le nom d'un auteur ouvre sa fiche avec les deux noms ; l'indicateur de frappe utilise le nom choisi
+
+### Ajouté
+- Paramètres → Notifications : notifications système, aperçu du message, son, pastille de non-lus et clignotement se règlent chacun, avec une notification d'essai. Tout est actif par défaut
+- Pastille du nombre de non-lus sur l'icône de l'application : Dock macOS, surimpression rouge sur la barre des tâches Windows, lanceurs Linux compatibles (KDE Plasma, Ubuntu Dock, Dash to Dock)
+- La fenêtre clignote dans la barre des tâches (rebond dans le Dock sous macOS) à l'arrivée d'un message quand elle est au second plan ou réduite
+
+### Corrigé
+- Notifications système sous macOS : l'ancienne API (`NSUserNotification`) ne délivrait plus rien sur les macOS récents ; Abcom passe par `UserNotifications`, demande l'autorisation au premier lancement et affiche ses notifications sous son nom. Windows les attribuait à PowerShell
+- Un clic sur une notification système ouvre sa conversation
+- Pastilles de non-lus lisibles quel que soit le zoom ou la taille du texte : pilule à la taille du texte dans la barre latérale, sans chevauchement avec l'épingle, noms longs coupés sur « … » ; disque rouge quatre fois plus grand dans le tray, en couleur sous macOS
+- Une fenêtre ouverte mais derrière une autre application affiche aussi les notifications système ; seules la fenêtre repliée ou réduite le faisaient
+- Les sourdines et l'activation du son sont conservées au redémarrage
+
 ## [1.0.0-beta.3] — 2026-11-25
 
 Première release publiée sur GitHub : installateur et archive Windows, app macOS et cask Homebrew, AppImage, Flatpak et archive Linux, manifeste WinGet, flake Nix. Binaires non signés, par décision ([ADR 0002](docs/adr/0002-no-code-signing.fr.md)).
