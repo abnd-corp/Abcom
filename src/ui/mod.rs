@@ -226,6 +226,8 @@ pub(crate) struct ComposerState {
     /// Texte non envoyé par conversation, restauré au changement d'onglet.
     pub(crate) drafts: std::collections::HashMap<Option<String>, String>,
     pub(crate) pending_attachments: Vec<PathBuf>,
+    /// Zone de la barre de saisie à la passe précédente.
+    pub(crate) panel_rect: egui::Rect,
 }
 
 /// Recherche plein texte dans l'historique (Cmd/Ctrl+F).
@@ -523,6 +525,7 @@ impl AbcomApp {
                 scroll_lines: 0.0,
                 drafts: std::collections::HashMap::new(),
                 pending_attachments: Vec::new(),
+                panel_rect: egui::Rect::NOTHING,
             },
             show_attachment_menu: false,
             show_emoji_picker: false,
@@ -1708,8 +1711,10 @@ pub fn run(
             // Klipy) + décodage GIF/WebP animés pour les vignettes et le fil.
             egui_extras::install_image_loaders(&cc.egui_ctx);
             // Libère la copie CPU des images une fois téléversées en GPU.
-            cc.egui_ctx
-                .options_mut(|options| options.reduce_texture_memory = true);
+            cc.egui_ctx.options_mut(|options| {
+                options.reduce_texture_memory = true;
+                configure_passes(options);
+            });
             #[cfg(target_os = "macos")]
             set_dock_visible(true);
             let mut app = AbcomApp::new(state, identity_fingerprint, psk_active, channels);
@@ -1843,3 +1848,9 @@ mod appearance_e2e_tests;
 #[cfg(test)]
 #[path = "../tests/test_ui_appearance_matrix.rs"]
 mod appearance_matrix_tests;
+
+/// Une ligne ajoutée au composeur demande deux passes de plus : la sienne, puis celle de la
+/// barre de saisie qui l'entoure. Avec les deux d'egui par défaut, la dernière était affichée.
+pub(crate) fn configure_passes(options: &mut egui::Options) {
+    options.max_passes = std::num::NonZeroUsize::new(3).expect("non nul");
+}

@@ -94,7 +94,7 @@ impl AbcomApp {
         let add_folder_label = self.t(i18n::AJOUTER_UN_DOSSIER);
 
         // Le fil défile jusqu’au contour du composeur, sans bandeau au-dessus.
-        egui::Panel::bottom("input_panel")
+        let panel = egui::Panel::bottom("input_panel")
             .resizable(false)
             .show_separator_line(false)
             .frame(
@@ -661,6 +661,13 @@ impl AbcomApp {
                         });
                     });
             });
+        // Le panneau reprend la hauteur de la passe précédente : si son contenu en a changé
+        // (ligne ajoutée ou retirée), cette passe est refaite plutôt qu'affichée débordante.
+        let previous = self.composer.panel_rect;
+        self.composer.panel_rect = panel.response.rect;
+        if (panel.response.rect.height() - previous.height()).abs() > 0.5 {
+            ctx.request_discard("hauteur de la barre de saisie");
+        }
 
         // Defer the file/folder picker to the next frame so it runs before egui
         // rendering, avoiding an AppKit run-loop conflict on macOS.
