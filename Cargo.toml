@@ -82,7 +82,6 @@ wuff = "0.2.10"
 # synthétisées), aucun décodeur de format n'est nécessaire.
 rodio = { version = "0.23.0", default-features = false, features = ["playback"], optional = true }
 tray-icon = { version = "0.26.1", default-features = false, features = ["ksni"], optional = true }
-notify-rust = "4.19.0"
 auto-launch = "0.6.0"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "registry"] }
@@ -125,24 +124,45 @@ avatar-svg = ["dep:resvg"]
 # déjà présent dans l'arbre via KSNI, mêmes fonctionnalités, aucune nouvelle crate.
 zbus = { version = "6.2.1", default-features = false, features = ["proxy"] }
 
-[target.'cfg(windows)'.dependencies]
-# Replier la fenêtre dans le tray sans la détruire : on la sort de l'écran et
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+# Notifications système de Windows (toasts) et Linux (D-Bus) ; macOS passe par UserNotifications.
+notify-rust = "4.19.0"
+
+[target.'cfg(windows)'.dependencies]# Replier la fenêtre dans le tray sans la détruire : on la sort de l'écran et
 # de la barre des tâches (style « outil ») tout en la gardant « visible » pour
 # Windows, afin que la boucle egui continue de tourner (tray + notifications).
 # Console : l'aide et les erreurs rejoignent le terminal appelant (application graphique).
+# COM et registre : pastille de la barre des tâches, identité des notifications (HKCU).
 windows-sys = { version = "0.61.2", features = [
     "Win32_Foundation",
     "Win32_UI_WindowsAndMessaging",
     "Win32_Graphics_Gdi",
     "Win32_UI_HiDpi",
     "Win32_System_Console",
+    "Win32_System_Com",
+    "Win32_System_Registry",
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-# Bascule Dock/Accessory quand la fenêtre est repliée dans la barre de menus
-# (versions alignées sur celles déjà présentes via tray-icon/winit).
+# Bascule Dock/Accessory quand la fenêtre est repliée dans la barre de menus, et pastille
+# du Dock (versions alignées sur celles déjà présentes via tray-icon/winit).
 objc2 = "0.6.5"
-objc2-foundation = { version = "0.3.2", features = ["NSThread", "NSData", "NSBundle"] }
+objc2-foundation = { version = "0.3.2", features = ["NSThread", "NSData", "NSBundle", "NSError"] }
+# Notifications système (UNUserNotificationCenter) : l'ancienne API de notify-rust ne délivre
+# plus rien sur les macOS récents. Déjà dans Cargo.lock, mêmes versions qu'objc2.
+objc2-user-notifications = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "bitflags",
+    "block2",
+    "UNNotification",
+    "UNNotificationContent",
+    "UNNotificationRequest",
+    "UNNotificationResponse",
+    "UNNotificationSettings",
+    "UNNotificationTrigger",
+    "UNUserNotificationCenter",
+] }
+block2 = "0.6.2"
 objc2-app-kit = { version = "0.3.2", features = [
     "NSApplication",
     "NSResponder",
@@ -154,6 +174,8 @@ objc2-app-kit = { version = "0.3.2", features = [
     "NSButton",
     "NSControl",
     "NSView",
+    "NSDockTile",
+    "NSAppearance",
 ] }
 
 # Binaire compact et rapide : LTO inter-crates, une seule unité de codegen,
