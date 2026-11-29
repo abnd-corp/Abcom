@@ -302,6 +302,22 @@ impl AbcomApp {
     }
 
     fn render_notifications_tab(&mut self, ui: &mut egui::Ui) {
+        // L'utilisateur a pu changer le réglage système depuis la dernière ouverture.
+        if std::mem::take(&mut self.modals.notification_permission_stale) {
+            crate::platform::attention::refresh_notification_permission();
+        }
+        if crate::platform::attention::notifications_blocked() {
+            ui.label(
+                egui::RichText::new(self.t(i18n::NOTIF_BLOQUEES))
+                    .color(crate::ui::theme::palette(ui).danger),
+            );
+            if let Some(url) = crate::platform::attention::SYSTEM_NOTIFICATION_SETTINGS {
+                if ui.button(self.t(i18n::NOTIF_OUVRIR_REGLAGES)).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                }
+            }
+            ui.add_space(12.0);
+        }
         let before = self.notifications;
         let attention_label = if cfg!(target_os = "macos") {
             i18n::NOTIF_ATTENTION_DOCK
