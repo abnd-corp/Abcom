@@ -845,12 +845,11 @@ pub fn custom_composer_input(
             .unwrap_or(0.0);
         *scroll_lines = follow_caret_scroll(*scroll_lines, caret_line, lines_after);
     }
-    // Le rectangle de cette frame a été dimensionné avant l'édition : quand une
-    // ligne vient d'apparaître, la hauteur n'est bonne qu'à la frame suivante.
-    // Sans cette demande, la dernière frame peinte — texte trop haut d'une ligne
-    // pour son cadre — resterait affichée jusqu'au prochain événement.
+    // Le rectangle a été dimensionné avant l'édition : quand une ligne apparaît ou
+    // disparaît, cette passe est jetée et refaite avant tout affichage. Un simple
+    // repaint montrait l'image fausse : le composeur sautait et débordait en bas.
     if lines_after != line_count {
-        ui.ctx().request_repaint();
+        ui.ctx().request_discard("hauteur du composeur");
     }
 
     let frame_fill = egui::Color32::TRANSPARENT;
