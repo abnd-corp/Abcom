@@ -53,6 +53,7 @@ impl Drop for Sandbox {
 fn pending_state_round_trips_through_its_file() {
     let pending = Pending {
         version: Version::parse("1.0.0-beta.5").unwrap(),
+        previous: Version::parse("1.0.0-beta.4").unwrap(),
         target: "/Applications/Abcom.app".into(),
         backup: "/Applications/.Abcom.app.old".into(),
         launch: "/Applications/Abcom.app/Contents/MacOS/abcom".into(),
@@ -82,6 +83,7 @@ fn install_swaps_in_place_and_keeps_the_running_version_as_backup() {
     assert_eq!(Sandbox::read(&sandbox.target), "nouvelle");
     assert_eq!(Sandbox::read(&pending.backup), "ancienne");
     assert_eq!(pending.launch, sandbox.target);
+    assert_eq!(pending.previous, current_version());
     assert_eq!(read_pending(&sandbox.data), Some(pending));
     assert!(!sibling(&sandbox.target, "new").exists());
 }
