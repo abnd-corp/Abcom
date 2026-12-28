@@ -24,7 +24,7 @@ Dans les fils multi-participants (« Tous » et salons), chaque auteur a une cou
 - **Emojis** : picker par catégories, recherche, saisie par `:shortcode:` avec menu de suggestions ; un message composé uniquement d'emojis est affiché en grand. Jeu de 323 emojis embarqué dans le binaire.
 - **Réactions** : barre au survol d'un message ; les réactions des autres s'agrègent sous le message et se togglent au clic.
 - **Réponses** : répondre cite le message d'origine (auteur + extrait), cliquable pour y remonter.
-- **Frappe** : « écrit… » apparaît dans la barre de saisie (rangée des boutons) pendant que l'interlocuteur tape ; en salon, l'indicateur n'est envoyé qu'aux membres.
+- **Frappe** : « écrit… » apparaît dans la barre de saisie (rangée des boutons) pendant que l'interlocuteur tape, seulement dans la conversation où il écrit ; en salon, l'indicateur n'est envoyé qu'aux membres.
 - **Sélection** : le texte du fil se sélectionne au clic-glisser.
 
 ### Raccourcis clavier de la zone de saisie

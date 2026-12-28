@@ -1,14 +1,47 @@
 use super::{MessageAck, ReadReceipt, TypingIndicator};
+use crate::app::ConversationId;
 
 // ── TypingIndicator ─────────────────────────────────────────────────────
 
 #[test]
 fn typing_indicator_round_trip() {
-    let t = TypingIndicator {
-        from: "alice".to_string(),
-    };
-    let json = serde_json::to_string(&t).unwrap();
-    let decoded: TypingIndicator = serde_json::from_str(&json).unwrap();
+    // Une conversation privée porte, à l'arrivée, le nom de l'expéditeur.
+    let cases = [
+        (ConversationId::Broadcast, "#", ConversationId::Broadcast),
+        (
+            ConversationId::Group("g1".into()),
+            "#g1",
+            ConversationId::Group("g1".into()),
+        ),
+        (
+            ConversationId::Peer("bob".into()),
+            "bob",
+            ConversationId::Peer("alice".into()),
+        ),
+    ];
+    for (sent_in, wire, received_in) in cases {
+        let sent = TypingIndicator::new("alice".to_string(), &sent_in);
+        let json = serde_json::to_string(&sent).unwrap();
+        let decoded: TypingIndicator = serde_json::from_str(&json).unwrap();
+        assert_eq!(decoded.from, "alice");
+        assert_eq!(decoded.conversation.as_deref(), Some(wire));
+        assert_eq!(decoded.received_in(), Some(received_in));
+    }
+}
+
+/// La bêta 3 n'envoie pas la conversation et ne connaît pas ce champ.
+#[test]
+fn typing_indicator_stays_compatible_with_older_versions() {
+    let old: TypingIndicator = serde_json::from_str(r#"{"from":"alice"}"#).unwrap();
+    assert_eq!(old.received_in(), None);
+
+    #[derive(serde::Deserialize)]
+    struct Beta3TypingIndicator {
+        from: String,
+    }
+    let new = TypingIndicator::new("alice".to_string(), &ConversationId::Broadcast);
+    let json = serde_json::to_string(&new).unwrap();
+    let decoded: Beta3TypingIndicator = serde_json::from_str(&json).unwrap();
     assert_eq!(decoded.from, "alice");
 }
 

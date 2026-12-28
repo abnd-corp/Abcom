@@ -40,7 +40,7 @@ impl AbcomApp {
                     // Idem accusés de lecture : il a pu manquer ceux émis pendant son absence.
                     self.read_receipts_sent.remove(&username);
                 }
-                AppEvent::UserTyping(username) => s.set_user_typing(username),
+                AppEvent::UserTyping(indicator) => s.set_user_typing(&indicator),
                 AppEvent::GroupEventReceived { peer, event } => {
                     apply_group_event(&mut s, &peer, event);
                 }
