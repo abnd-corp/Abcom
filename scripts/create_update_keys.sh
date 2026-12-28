@@ -21,6 +21,12 @@ if ! command -v minisign > /dev/null; then
 fi
 gh auth status > /dev/null
 
+# minisign 2 crée par défaut des clés SLH-DSA, que l'application ne sait pas vérifier : on impose Ed25519.
+ed25519=()
+if minisign -h 2>&1 | grep -q '^-E '; then
+    ed25519=(-E)
+fi
+
 if grep -q '^RW' "$root/assets/update/release.pub"; then
     echo "Une clé de release existe déjà dans assets/update/release.pub : rien n'est modifié." >&2
     exit 1
@@ -35,13 +41,13 @@ work=$(mktemp -d)
 trap 'rm -f "$work/release.key" "$work/release.pub"; rmdir "$work"' EXIT
 
 echo "1/2 Clé de release : création et envoi dans GitHub…"
-minisign -G -W -p "$work/release.pub" -s "$work/release.key" > /dev/null
+minisign -G -W ${ed25519[@]+"${ed25519[@]}"} -p "$work/release.pub" -s "$work/release.key" > /dev/null
 gh secret set ABCOM_UPDATE_SIGNING_KEY --env release --repo "$repo" < "$work/release.key"
 cp "$work/release.pub" "$root/assets/update/release.pub"
 
 echo "2/2 Clé de secours : choisissez un mot de passe solide, et gardez-le avec le fichier."
 mkdir -p "$backup_dir"
-minisign -G -p "$backup_dir/backup.pub" -s "$backup_dir/backup.key"
+minisign -G ${ed25519[@]+"${ed25519[@]}"} -p "$backup_dir/backup.pub" -s "$backup_dir/backup.key"
 cp "$backup_dir/backup.pub" "$root/assets/update/backup.pub"
 
 cat <<DONE
