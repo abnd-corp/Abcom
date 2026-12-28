@@ -250,7 +250,7 @@ impl Job {
         })?;
         let current = release::current_version();
         let kind = &self.kind;
-        let artifact = |version: &Version| kind.artifact_name(version).unwrap_or_default();
+        let artifact = |_: &Version| kind.artifact_name().unwrap_or_default();
         let automatic = !matches!(kind, InstallKind::Manual(_));
         let name_for: Option<&dyn Fn(&Version) -> String> = automatic.then_some(&artifact);
         let Some(candidate) = release::pick(&releases, &current, name_for, &self.skipped) else {
