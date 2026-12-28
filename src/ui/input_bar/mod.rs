@@ -644,13 +644,13 @@ impl AbcomApp {
                                 }
                             }
 
-                            // L'envoi clavier passe par Cmd+Entrée (macOS) ou
-                            // Ctrl+Entrée ; Entrée seule insère une nouvelle
-                            // ligne dans le composeur.
+                            // Repli quand la zone n'a pas le focus : Cmd/Ctrl+Entrée, sauf si le
+                            // réglage en fait un retour à la ligne.
                             let pressed_enter_fallback = ui.input(|i| {
                                 !keyboard_elsewhere
                                     && i.key_pressed(egui::Key::Enter)
                                     && (i.modifiers.command || i.modifiers.ctrl)
+                                    && send_shortcut.sends(i.modifiers)
                             });
 
                             if should_send_message(
