@@ -12,6 +12,8 @@ on:
       - scripts/update_lab.py
       - scripts/sign_release.sh
       - scripts/package_macos.py
+      - scripts/package_windows.ps1
+      - packaging/windows/**
       - Cargo.toml
       - Cargo.lock
       - .github/workflows/update-lab.yml
@@ -29,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         # Ubuntu 24.04 : première image avec le paquet minisign, comme le job de publication.
-        os: [ubuntu-24.04, macos-latest]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest, windows-latest, windows-11-arm]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
@@ -40,6 +42,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y minisign libasound2-dev libxkbcommon-dev libxkbcommon-x11-0 libx11-dev libxcursor-dev libxi-dev libxrandr-dev libvulkan1 mesa-vulkan-drivers libgl1-mesa-dri xvfb xauth dbus-x11
+      - name: Dépendances (Windows)
+        if: runner.os == 'Windows'
+        run: choco install minisign -y --no-progress
       - name: Dépendances (macOS)
         if: runner.os == 'macOS'
         run: brew install minisign
@@ -49,3 +54,14 @@ jobs:
       - name: Scénario complet (macOS)
         if: runner.os == 'macOS'
         run: python3 scripts/update_lab.py
+      - name: Scénario complet (Windows, exécutable portable)
+        if: runner.os == 'Windows'
+        run: python scripts/update_lab.py
+      # Inno Setup n'est préinstallé que sur l'image x64.
+      - name: Scénario complet (Windows, installateur)
+        if: matrix.os == 'windows-latest'
+        run: python scripts/update_lab.py --installer
+      - name: Journaux en cas d'échec
+        if: failure()
+        shell: bash
+        run: cat "${TMPDIR:-${RUNNER_TEMP:-/tmp}}"/abcom-banc-maj-*/application.log 2>/dev/null || true
