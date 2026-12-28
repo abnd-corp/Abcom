@@ -50,7 +50,7 @@ jobs:
           curl --fail --silent --show-error --location -o "$RUNNER_TEMP/minisign.zip" \
             https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-win64.zip
           echo "c96dba875b7b8ad9c0e5f1341182ee1854f03f8b0315dfd7faa39a9770297bf9  $RUNNER_TEMP/minisign.zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/minisign.zip" -d "$RUNNER_TEMP"
+          python -m zipfile -e "$RUNNER_TEMP/minisign.zip" "$RUNNER_TEMP"
           arch=x86_64
           [ "$RUNNER_ARCH" = ARM64 ] && arch=aarch64
           cygpath -w "$RUNNER_TEMP/minisign-win64/$arch" >> "$GITHUB_PATH"
