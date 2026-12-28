@@ -369,6 +369,42 @@ fn enter_on_the_focused_send_button_goes_to_the_line_instead_of_sending() {
     );
 }
 
+/// En mode Maj+Entrée, Ctrl/Cmd+Entrée va à la ligne : le repli clavier ne doit pas envoyer.
+#[test]
+fn command_enter_does_not_send_when_shift_enter_is_the_send_shortcut() {
+    let mut app = test_app();
+    let (send_tx, mut send_rx) = mpsc::channel(16);
+    app.net.send_tx = send_tx;
+    {
+        let mut s = app.state.lock().unwrap();
+        s.add_peer("alice".into(), "127.0.0.1:9000".parse().unwrap());
+        s.selected_conversation = Some("alice".into());
+    }
+    app.composer.text = "bonjour".to_string();
+    app.composer.cursor_char = app.composer.text.chars().count();
+    app.composer.has_focus = true;
+    app.composer.send_shortcut = crate::ui::composer::SendShortcut::ShiftEnter;
+
+    let mut harness = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(700.0, 340.0))
+        .build_ui(move |root| {
+            let _ = app.show_input_bar(root);
+        });
+    harness.step();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Enter);
+    harness.step();
+    harness.step();
+    assert!(
+        send_rx.try_recv().is_err(),
+        "Ctrl/Cmd+Entrée ne doit pas envoyer"
+    );
+
+    harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::Enter);
+    harness.step();
+    harness.step();
+    assert!(send_rx.try_recv().is_ok(), "Maj+Entrée doit envoyer");
+}
+
 /// Rend `frames` images dans une fenêtre de `size` points à la densité `ppp`,
 /// avec les Paramètres ouverts, et renvoie le rectangle de leur boîte modale.
 fn settings_rect_in_window(
