@@ -27,9 +27,9 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 - Une fenêtre ouverte mais derrière une autre application affiche aussi les notifications système ; seules la fenêtre repliée ou réduite le faisaient
 - Les sourdines et l'activation du son sont conservées au redémarrage
 - Le texte tapé dans une fenêtre (création de salon, recherche, renommage, paramètres…) ne s'écrit plus aussi dans la conversation derrière, et la touche d'envoi n'y fait plus partir le brouillon
-<<<<<<< HEAD
 - « En train d'écrire » ne s'affiche que dans la conversation où la personne écrit : « Tous », un salon ou le privé. Une version antérieure n'indique pas la conversation : son indicateur n'est plus affiché, le reste fonctionne sans changement
 - La zone d'écriture affiche le pointeur de texte (barre en « I ») au survol et pendant une sélection à la souris ; sa barre de défilement garde la flèche
+- La fenêtre des participants retient elle aussi le clavier et se ferme avec Échap ; la croix de la réponse en cours annonce « Annuler la réponse » au lieu de « Retirer la pièce jointe »
 
 ### Sécurité
 - Composants mis à jour pour les avis RustSec : `serde_json` 1.0.157, `snow` 0.10.3 (chiffrement des échanges, même protocole), `curve25519-dalek` 5.1.1, `zbus` 6.9.0 ; les versions retirées de `serde` et `pin-project-lite` sont remplacées
@@ -37,9 +37,6 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ### Maintenance
 - Banc d'essai de la mise à jour automatique (`make update-lab`, feature `update-test`) : N → N+1 puis version cassée → retour arrière, avec le code de production servi en local ; rejoué en CI sous Ubuntu et macOS
-=======
-- La fenêtre des participants retient elle aussi le clavier et se ferme avec Échap ; la croix de la réponse en cours annonce « Annuler la réponse » au lieu de « Retirer la pièce jointe »
->>>>>>> feature/croix-unique
 
 ## [1.0.0-beta.3] — 2026-11-25
 
