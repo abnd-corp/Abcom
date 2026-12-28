@@ -143,6 +143,7 @@ fn run_composer_session(
                     300.0,
                     &mut anchor,
                     "",
+                    false,
                 );
                 submitted |= submit;
             });

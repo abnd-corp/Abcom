@@ -766,6 +766,23 @@ impl AbcomApp {
         }
     }
 
+    /// Le clavier appartient à une boîte ouverte ou à un autre champ de texte, pas à la zone de saisie.
+    ///
+    /// Les boîtes sont lues dans l'état de l'application autant que dans egui : à leur première
+    /// image, la zone de saisie est rendue avant elles et egui ne les connaît pas encore.
+    pub(crate) fn keyboard_elsewhere(&self, ctx: &egui::Context) -> bool {
+        self.search.open
+            || self.media.viewer.is_some()
+            || self.modals.settings_open
+            || self.modals.group_modal_open
+            || self.modals.group_manage_target.is_some()
+            || self.modals.rename_target.is_some()
+            || self.modals.delete_conversation_target.is_some()
+            || self.modals.key_mismatch.is_some()
+            || ctx.memory(|m| m.top_modal_layer().is_some())
+            || ctx.text_edit_focused()
+    }
+
     /// Sauvegarde le texte courant dans les drafts pour la conversation active
     pub(crate) fn save_draft(&mut self) {
         let selected_conv = self.state.lock_safe().selected_conversation.clone();
