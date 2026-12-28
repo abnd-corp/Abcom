@@ -42,6 +42,7 @@ Record prerequisites, actions, expected/observed result, OS, commit and build co
 | 2.8 | Reply to a message | Author/text quote on both peers | P1 |
 | 2.9 | Disconnect Bob during send, then reconnect | Only one visible copy | P0 |
 | 2.10 | Start a draft, create a group and type its name, then Enter; repeat with search and rename | Nothing is typed into or sent from the conversation behind; typing resumes in the draft once closed | P0 |
+| 2.13 | Open settings, group creation and management, participants, rename, delete and image preview, in light then dark theme; close each with the cross, Escape, then a backdrop click | Same cross in the same place, red on hover, "Close" tooltip; nothing behind is reachable while open | P1 |
 
 ## 3. Delivery and read receipts
 

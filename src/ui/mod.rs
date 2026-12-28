@@ -17,6 +17,7 @@ mod appearance;
 mod appearance_tab;
 mod avatar;
 mod chat_panel;
+mod close_button;
 mod colors;
 pub mod composer;
 mod credits;
@@ -776,6 +777,7 @@ impl AbcomApp {
             || self.modals.settings_open
             || self.modals.group_modal_open
             || self.modals.group_manage_target.is_some()
+            || self.modals.participants_open
             || self.modals.rename_target.is_some()
             || self.modals.delete_conversation_target.is_some()
             || self.modals.key_mismatch.is_some()
@@ -855,6 +857,7 @@ impl AbcomApp {
             &mut self.modals.settings_open,
             &mut self.modals.group_modal_open,
             &mut self.search.open,
+            &mut self.modals.participants_open,
         ] {
             if *open {
                 *open = false;

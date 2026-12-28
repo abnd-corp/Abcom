@@ -402,6 +402,7 @@ fn shared_window(
                     &crate::ui::theme::ResolvedTheme::classic(),
                 );
             }
+            app.handle_shortcuts(&ctx);
             app.show_sidebar_panel(root);
             let (_, gif) = app.show_input_bar(root);
             app.show_gif_picker_window(&ctx, gif);
@@ -409,6 +410,7 @@ fn shared_window(
             app.render_group_manage_modal(&ctx);
             app.show_central_panel(root);
             app.render_settings(&ctx);
+            app.show_media_viewer(&ctx);
             app.show_search(&ctx);
         });
     for _ in 0..3 {
@@ -488,7 +490,7 @@ fn typing_a_group_name_never_reaches_the_conversation_behind() {
 #[test]
 fn an_open_dialog_keeps_the_keyboard_and_closing_it_gives_it_back() {
     type Toggle = fn(&mut AbcomApp, bool);
-    let dialogs: [(&str, Toggle); 5] = [
+    let dialogs: [(&str, Toggle); 7] = [
         ("salon", |app, on| app.modals.group_modal_open = on),
         ("paramètres", |app, on| app.modals.settings_open = on),
         ("recherche", |app, on| app.search.open = on),
@@ -497,6 +499,10 @@ fn an_open_dialog_keeps_the_keyboard_and_closing_it_gives_it_back() {
         }),
         ("suppression", |app, on| {
             app.modals.delete_conversation_target = on.then(|| "alice".to_string())
+        }),
+        ("participants", |app, on| app.modals.participants_open = on),
+        ("aperçu", |app, on| {
+            app.media.viewer = on.then(|| "image.png".to_string())
         }),
     ];
     for (name, toggle) in dialogs {
@@ -631,4 +637,192 @@ fn settings_window_keeps_its_size_on_a_large_screen() {
         rect.width() >= 760.0 && rect.height() >= 560.0,
         "sur grand écran la fenêtre garde sa taille nominale : {rect:?}"
     );
+}
+
+/// Nom de salon le plus long permis : l'en-tête ne doit pas en chasser la croix.
+const LONG_GROUP_NAME: &str = "salon-au-nom-interminable-pour-pousser-la-croix-ab";
+
+/// Fenêtres à titre : identifiant de leur boîte, ouverture, et « est-elle encore ouverte ? ».
+type TitledWindow = (&'static str, fn(&mut AbcomApp), fn(&AbcomApp) -> bool);
+
+fn titled_windows() -> [TitledWindow; 7] {
+    [
+        (
+            "settings_modal",
+            |app| app.modals.settings_open = true,
+            |app| app.modals.settings_open,
+        ),
+        (
+            "group_create_modal",
+            |app| app.modals.group_modal_open = true,
+            |app| app.modals.group_modal_open,
+        ),
+        (
+            "group_manage_modal",
+            |app| {
+                let id = app.state.lock().unwrap().groups[0].id.clone();
+                app.modals.group_manage_target = Some(id);
+            },
+            |app| app.modals.group_manage_target.is_some(),
+        ),
+        (
+            "participants_modal",
+            |app| app.modals.participants_open = true,
+            |app| app.modals.participants_open,
+        ),
+        (
+            "rename_modal",
+            |app| app.modals.rename_target = Some("alice".into()),
+            |app| app.modals.rename_target.is_some(),
+        ),
+        (
+            "delete_conversation_modal",
+            |app| app.modals.delete_conversation_target = Some("alice".into()),
+            |app| app.modals.delete_conversation_target.is_some(),
+        ),
+        (
+            "media_viewer_modal",
+            |app| app.media.viewer = Some("grande.png".into()),
+            |app| app.media.viewer.is_some(),
+        ),
+    ]
+}
+
+/// Un pair, un salon au nom long et une grande image en cache.
+fn app_with_something_to_show() -> AbcomApp {
+    let app = test_app();
+    {
+        let mut s = app.state.lock().unwrap();
+        s.add_peer("alice".into(), "127.0.0.1:9000".parse().unwrap());
+        s.create_group(LONG_GROUP_NAME.into(), vec!["alice".into()])
+            .expect("création du salon");
+        let path = s.media_path("grande.png");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        image::RgbaImage::new(1600, 1200).save(path).unwrap();
+    }
+    app
+}
+
+fn modal_rect(ctx: &egui::Context, id: &str) -> egui::Rect {
+    ctx.memory(|m| m.area_rect(egui::Id::unique(id)))
+        .unwrap_or_else(|| panic!("boîte {id} absente"))
+}
+
+/// Issue #131 : une seule croix, au même endroit, dans chaque fenêtre à titre.
+#[test]
+fn every_titled_window_is_closed_by_the_same_cross() {
+    use egui_kittest::kittest::Queryable as _;
+
+    let mut offsets = Vec::new();
+    for (id, open, is_open) in titled_windows() {
+        let (app, mut harness) = shared_window(app_with_something_to_show());
+        open(&mut app.borrow_mut());
+        harness.step();
+        harness.step();
+        harness.step();
+
+        let cross = harness
+            .query_by_label("Fermer")
+            .unwrap_or_else(|| panic!("{id} : pas de bouton « Fermer »"));
+        let rect = cross.rect();
+        assert_eq!(rect.size(), egui::vec2(22.0, 22.0), "{id}");
+        offsets.push((
+            id,
+            modal_rect(&harness.ctx, id).right_top() - rect.right_top(),
+        ));
+
+        cross.click();
+        harness.step();
+        harness.step();
+        assert!(!is_open(&app.borrow()), "{id} reste ouverte après la croix");
+    }
+    let (_, expected) = offsets[0];
+    for (id, offset) in offsets {
+        assert!(
+            (offset - expected).length() < 0.5,
+            "{id} : croix placée à {offset:?} du coin, {expected:?} ailleurs"
+        );
+    }
+}
+
+#[test]
+fn every_titled_window_closes_with_escape_and_a_click_on_the_backdrop() {
+    for (id, open, is_open) in titled_windows() {
+        let (app, mut harness) = shared_window(app_with_something_to_show());
+        open(&mut app.borrow_mut());
+        harness.step();
+        harness.step();
+        harness.key_press(egui::Key::Escape);
+        harness.step();
+        harness.step();
+        assert!(!is_open(&app.borrow()), "{id} : Échap");
+
+        harness.step();
+        open(&mut app.borrow_mut());
+        harness.step();
+        harness.step();
+        harness.drag_at(egui::pos2(4.0, 4.0));
+        harness.step();
+        harness.drop_at(egui::pos2(4.0, 4.0));
+        harness.step();
+        harness.step();
+        assert!(!is_open(&app.borrow()), "{id} : clic sur le fond");
+    }
+}
+
+/// L'aperçu tient dans la plus petite fenêtre permise et libère sa texture en se fermant.
+#[test]
+fn the_image_viewer_fits_the_smallest_window_and_frees_its_texture() {
+    use egui_kittest::kittest::Queryable as _;
+
+    let (app, mut harness) = shared_window(app_with_something_to_show());
+    harness.set_size(egui::vec2(560.0, 360.0));
+    harness.step();
+    app.borrow_mut().media.viewer = Some("grande.png".into());
+    for _ in 0..4 {
+        harness.step();
+    }
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(560.0, 360.0));
+    let rect = modal_rect(&harness.ctx, "media_viewer_modal");
+    assert!(screen.contains_rect(rect), "aperçu {rect:?} hors fenêtre");
+    assert!(app.borrow().media.viewer_texture.is_some());
+    harness.get_by_label(i18n::TELECHARGER.get(UiLanguage::French));
+
+    harness.get_by_label("Fermer").click();
+    harness.step();
+    harness.step();
+    assert!(app.borrow().media.viewer_texture.is_none());
+}
+
+/// Les croix d'élément disent ce qu'elles retirent et partagent la taille compacte.
+#[test]
+fn item_crosses_are_compact_and_named_after_what_they_remove() {
+    use egui_kittest::kittest::Queryable as _;
+
+    let mut app = app_with_something_to_show();
+    app.composer.pending_attachments = vec!["rapport.pdf".into()];
+    app.replying_to = Some(super::ReplyTarget {
+        message_hash: 1,
+        author: "alice".into(),
+        content_snippet: "coucou".into(),
+        media_thumb: None,
+    });
+    let (app, mut harness) = shared_window(app);
+    let id = app.borrow().state.lock().unwrap().groups[0].id.clone();
+
+    for label in ["Retirer la pièce jointe", "Annuler la réponse"] {
+        let cross = harness.get_by_label(label);
+        assert_eq!(cross.rect().size(), egui::vec2(16.0, 16.0), "{label}");
+        cross.click();
+        // Le panneau du bas change de hauteur : quelques images pour qu'il se pose.
+        harness.run_steps(4);
+    }
+    assert!(app.borrow().composer.pending_attachments.is_empty());
+    assert!(app.borrow().replying_to.is_none());
+
+    app.borrow_mut().modals.group_manage_target = Some(id);
+    harness.step();
+    harness.step();
+    let kick = harness.get_by_label("Exclure ce membre");
+    assert_eq!(kick.rect().size(), egui::vec2(16.0, 16.0));
 }

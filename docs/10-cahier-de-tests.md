@@ -57,6 +57,7 @@ Priorités : **P0** bloque une livraison, **P1** défaut visible, **P2** confort
 | 2.8 | Réponse | Répondre à un message | Citation affichée des deux côtés | P1 |
 | 2.9 | Doublon | Couper le réseau de bob à l'envoi, le rétablir | Le message n'apparaît qu'**une** fois chez bob | P0 |
 | 2.10 | Saisie dans une fenêtre | Commencer un brouillon, créer un salon et taper son nom, puis Entrée ; même essai avec la recherche et le renommage | Rien ne s'écrit ni ne part dans la conversation derrière ; la frappe reprend dans le brouillon à la fermeture | P0 |
+| 2.13 | Croix de fermeture | Ouvrir paramètres, création et gestion de salon, participants, renommage, suppression et aperçu d'image, en thème clair puis sombre ; fermer chacune par la croix, par Échap puis par un clic sur le fond | Même croix au même endroit, rouge au survol, infobulle « Fermer » ; l'arrière reste inaccessible tant que la fenêtre est ouverte | P1 |
 
 # 3. Accusés de réception et de lecture
 
