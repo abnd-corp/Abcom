@@ -56,6 +56,7 @@ Priorités : **P0** bloque une livraison, **P1** défaut visible, **P2** confort
 | 2.7 | Plafond de saisie | Dépasser la limite | Compteur rouge, envoi refusé | P2 |
 | 2.8 | Réponse | Répondre à un message | Citation affichée des deux côtés | P1 |
 | 2.9 | Doublon | Couper le réseau de bob à l'envoi, le rétablir | Le message n'apparaît qu'**une** fois chez bob | P0 |
+| 2.12 | Pointeur de la zone d'écriture | Survoler la zone, sélectionner à la souris en sortant de la zone, puis survoler la barre de défilement d'un message de plus de 10 lignes et les boutons voisins | Barre en « I » au survol et pendant la sélection ; flèche sur la barre de défilement ; pointeur inchangé sur les boutons | P2 |
 
 # 3. Accusés de réception et de lecture
 

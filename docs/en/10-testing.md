@@ -41,6 +41,7 @@ Record prerequisites, actions, expected/observed result, OS, commit and build co
 | 2.7 | Exceed the composer limit | Red counter; sending refused | P2 |
 | 2.8 | Reply to a message | Author/text quote on both peers | P1 |
 | 2.9 | Disconnect Bob during send, then reconnect | Only one visible copy | P0 |
+| 2.12 | Hover the composer, drag-select out of it, then hover the scrollbar of a message over 10 lines and the nearby buttons | I-beam while hovering and selecting; arrow on the scrollbar; buttons keep their pointer | P2 |
 
 ## 3. Delivery and read receipts
 
