@@ -56,6 +56,7 @@ Priorités : **P0** bloque une livraison, **P1** défaut visible, **P2** confort
 | 2.7 | Plafond de saisie | Dépasser la limite | Compteur rouge, envoi refusé | P2 |
 | 2.8 | Réponse | Répondre à un message | Citation affichée des deux côtés | P1 |
 | 2.9 | Doublon | Couper le réseau de bob à l'envoi, le rétablir | Le message n'apparaît qu'**une** fois chez bob | P0 |
+| 2.11 | « En train d'écrire » | Bob écrit dans « Tous », puis dans un salon, puis en privé ; alice passe d'une conversation à l'autre | L'indicateur ne s'affiche que dans la conversation où bob écrit | P1 |
 
 # 3. Accusés de réception et de lecture
 

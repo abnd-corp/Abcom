@@ -624,17 +624,19 @@ impl AbcomApp {
                             // Indicateur de frappe
                             if changed && self.last_typing_broadcast.elapsed().as_millis() > 1500 {
                                 self.last_typing_broadcast = std::time::Instant::now();
-                                let (my_name, targets) = {
+                                let (indicator, targets) = {
                                     let s = self.state.lock_safe();
-                                    (s.my_username.clone(), s.selected_transfer_targets())
+                                    let indicator = TypingIndicator::new(
+                                        s.my_username.clone(),
+                                        &s.selected_conversation_id(),
+                                    );
+                                    (indicator, s.selected_transfer_targets())
                                 };
                                 for target in targets {
                                     self.net.try_send_best_effort(TypingRequest {
                                         to_peer: target.username,
                                         to_addr: target.addr,
-                                        indicator: TypingIndicator {
-                                            from: my_name.clone(),
-                                        },
+                                        indicator: indicator.clone(),
                                     });
                                 }
                             }
