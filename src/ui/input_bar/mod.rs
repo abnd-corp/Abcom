@@ -90,6 +90,7 @@ impl AbcomApp {
         let mut gif_button_clicked = false;
         let mut picker_action: Option<AttachmentMenuAction> = None;
         let typing_list = self.sidebar_cache.typing.clone();
+        let keyboard_elsewhere = self.keyboard_elsewhere(ctx);
         let add_files_label = self.t(i18n::AJOUTER_DES_FICHIERS);
         let add_folder_label = self.t(i18n::AJOUTER_UN_DOSSIER);
 
@@ -341,6 +342,7 @@ impl AbcomApp {
                                     &mut self.composer.selection_anchor,
                                     &placeholder,
                                     send_shortcut,
+                                    keyboard_elsewhere,
                                 );
 
                             // Collage au-delà du plafond : le texte devient une
@@ -392,7 +394,8 @@ impl AbcomApp {
                                         // Espace garde son rôle d'activation.
                                         let newline_enter = ui.input(|i| {
                                             i.key_pressed(egui::Key::Enter)
-                                                && !send_shortcut.sends(i.modifiers)
+                                                && (keyboard_elsewhere
+                                                    || !send_shortcut.sends(i.modifiers))
                                         });
                                         if send_btn.clicked() && !newline_enter {
                                             pressed_enter = true;
@@ -568,7 +571,8 @@ impl AbcomApp {
                             }
 
                             // Consumir las flechas solo si el menú de shortcodes está abierto
-                            if self.composer.has_focus && menu_open_now {
+                            let composing = self.composer.has_focus && !keyboard_elsewhere;
+                            if composing && menu_open_now {
                                 if ctx.input_mut(|i| {
                                     i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown)
                                 }) && !shortcode_list.is_empty()
@@ -586,7 +590,7 @@ impl AbcomApp {
                                 }
                             }
 
-                            if self.composer.has_focus && !shortcode_list.is_empty() {
+                            if composing && !shortcode_list.is_empty() {
                                 super::emoji_picker::show_shortcode_popup(
                                     ctx,
                                     ui,
@@ -642,7 +646,8 @@ impl AbcomApp {
                             // Ctrl+Entrée ; Entrée seule insère une nouvelle
                             // ligne dans le composeur.
                             let pressed_enter_fallback = ui.input(|i| {
-                                i.key_pressed(egui::Key::Enter)
+                                !keyboard_elsewhere
+                                    && i.key_pressed(egui::Key::Enter)
                                     && (i.modifiers.command || i.modifiers.ctrl)
                             });
 

@@ -239,6 +239,7 @@ fn run_composer_session(
                     &mut anchor,
                     "",
                     send_shortcut,
+                    false,
                 );
                 submitted |= submit;
             });
