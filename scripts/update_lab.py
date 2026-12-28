@@ -123,7 +123,10 @@ class Lab:
     # -- Construction, comme la CI ---------------------------------------------------------
 
     def create_test_key(self):
-        run(["minisign", "-G", "-W", "-p", f"{self.key}.pub", "-s", f"{self.key}.key"],
+        # minisign 2 crée par défaut des clés SLH-DSA, que l'application ne vérifie pas.
+        usage = subprocess.run(["minisign", "-h"], capture_output=True, text=True)
+        ed25519 = ["-E"] if "\n-E " in usage.stdout + usage.stderr else []
+        run(["minisign", "-G", "-W", *ed25519, "-p", f"{self.key}.pub", "-s", f"{self.key}.key"],
             stdout=subprocess.DEVNULL)
 
     def build(self, version, broken=False):
