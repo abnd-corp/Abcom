@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Banc d'essai local de la mise à jour automatique (macOS et Linux).
+"""Banc d'essai local de la mise à jour automatique (macOS, Linux et Windows).
 
 Construit trois versions du même code avec la feature `update-test` : N, N+1 et N+2
 volontairement cassée. Il les empaquette et les signe comme la CI de release
@@ -12,6 +12,7 @@ Tout le reste est le code de production : client HTTP, signature, extraction, es
 
   python3 scripts/update_lab.py            scénario automatique vérifié (N → N+1, N+2 → retour à N+1)
   python3 scripts/update_lab.py --manual   N lancé : cliquer soi-même sur « Redémarrer pour mettre à jour »
+  python3 scripts/update_lab.py --installer  Windows : N installée par l'installateur Inno Setup
 """
 
 import argparse
@@ -26,6 +27,7 @@ import sys
 import tempfile
 import threading
 import time
+import zipfile
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -48,16 +50,59 @@ def system():
         return "macos"
     if sys.platform.startswith("linux"):
         return "linux"
-    sys.exit("Banc d'essai prévu pour macOS et Linux ; Windows passe par le laboratoire.")
+    if sys.platform == "win32":
+        return "windows"
+    sys.exit("Banc d'essai prévu pour macOS, Linux et Windows.")
 
 
 def arch():
-    machine = platform.machine().lower()
+    """Architecture de la machine, comme l'application : un Python émulé ne doit pas la masquer."""
+    if system() == "windows":
+        import winreg
+        key = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key) as handle:
+            machine = winreg.QueryValueEx(handle, "PROCESSOR_ARCHITECTURE")[0]
+    else:
+        machine = platform.machine()
+    machine = machine.lower()
     return {"arm64": "aarch64", "amd64": "x86_64"}.get(machine, machine)
 
 
+def binary_name():
+    return "abcom.exe" if system() == "windows" else "abcom"
+
+
+def bash():
+    """Sous Windows, « bash » seul désignerait celui de WSL : on prend celui de Git."""
+    if system() != "windows":
+        return "bash"
+    git = shutil.which("git")
+    candidates = [Path(git).resolve().parents[1] / "bin/bash.exe"] if git else []
+    candidates.append(Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git/bin/bash.exe")
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    sys.exit("Git Bash est nécessaire pour signer comme la CI.")
+
+
+def powershell(script, **variables):
+    result = subprocess.run(["powershell.exe", "-NoProfile", "-Command", script],
+                            capture_output=True, text=True, env=dict(os.environ, **variables))
+    return result.stdout.strip()
+
+
+def windows_display_version():
+    import winreg
+    key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\corp.abnd.abcom_is1"
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as handle:
+        return winreg.QueryValueEx(handle, "DisplayVersion")[0]
+
+
 def data_dir():
-    base = Path.home() / ("Library/Application Support" if system() == "macos" else ".local/share")
+    if system() == "windows":
+        base = Path(os.environ["APPDATA"])
+    else:
+        base = Path.home() / ("Library/Application Support" if system() == "macos" else ".local/share")
     path = base / f"abcom-{INSTANCE}"
     assert path.name == f"abcom-{INSTANCE}"
     return path
@@ -71,13 +116,17 @@ class Lab:
         self.key = work / "cle-de-test"
         self.published = []
         self.processes = []
+        self.installed_by_setup = False
         for path in (self.server_dir, self.install_dir):
             path.mkdir(parents=True, exist_ok=True)
 
     # -- Construction, comme la CI ---------------------------------------------------------
 
     def create_test_key(self):
-        run(["minisign", "-G", "-W", "-p", f"{self.key}.pub", "-s", f"{self.key}.key"],
+        # minisign 2 crée par défaut des clés SLH-DSA, que l'application ne vérifie pas.
+        usage = subprocess.run(["minisign", "-h"], capture_output=True, text=True)
+        ed25519 = ["-E"] if "\n-E " in usage.stdout + usage.stderr else []
+        run(["minisign", "-G", "-W", *ed25519, "-p", f"{self.key}.pub", "-s", f"{self.key}.key"],
             stdout=subprocess.DEVNULL)
 
     def build(self, version, broken=False):
@@ -89,13 +138,15 @@ class Lab:
         target = ROOT / "target" / "update-lab"
         run(["cargo", "build", "--release", "--locked", "--features", "update-test",
              "--target-dir", target], cwd=ROOT, env=env)
-        binary = self.work / f"abcom-{version}"
-        shutil.copy2(target / "release" / "abcom", binary)
+        binary = self.work / f"abcom-{version}{Path(binary_name()).suffix}"
+        shutil.copy2(target / "release" / binary_name(), binary)
         return binary
 
     def artifact_name(self):
         if system() == "macos":
             return "abcom-macos-universal.tar.gz"
+        if system() == "windows":
+            return f"abcom-windows-{arch()}.zip"
         return f"abcom-linux-{arch()}.tar.gz"
 
     def package(self, binary, version):
@@ -110,13 +161,18 @@ class Lab:
                 stdout=subprocess.DEVNULL)
             run(["tar", "-czf", archive, "-C", stage, "Abcom.app"])
             installable = stage / "Abcom.app"
+        elif system() == "windows":
+            installable = stage / "abcom.exe"
+            shutil.copy2(binary, installable)
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+                bundle.write(installable, "abcom.exe")
         else:
             shutil.copy2(binary, stage / "abcom")
             run(["tar", "-czf", archive, "-C", stage, "abcom"])
             installable = stage / "abcom"
         env = dict(os.environ, SIGNING_KEY=Path(f"{self.key}.key").read_text())
-        run(["bash", ROOT / "scripts/sign_release.sh", release_dir, version, f"{self.key}.pub"],
-            env=env, stdout=subprocess.DEVNULL)
+        run([bash(), (ROOT / "scripts/sign_release.sh").as_posix(), release_dir.as_posix(), version,
+             Path(f"{self.key}.pub").as_posix()], env=env, stdout=subprocess.DEVNULL)
         return installable
 
     # -- Fausse API GitHub -------------------------------------------------------------------
@@ -163,6 +219,24 @@ class Lab:
         self.target = target
         self.executable = target / "Contents/MacOS/abcom" if target.suffix == ".app" else target
 
+    def run_installer(self, binary):
+        """Installe N comme un utilisateur Windows : installateur Inno Setup, sans droits admin."""
+        setup_dir = self.work / "installateur"
+        run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+             ROOT / "scripts/package_windows.ps1", "-BinaryPath", binary, "-OutputPath", setup_dir])
+        setup = next(setup_dir.glob("*-setup.exe"))
+        self.install_dir = Path(os.environ["LOCALAPPDATA"]) / "Programs/Abcom"
+        if self.install_dir.exists():
+            sys.exit(f"{self.install_dir} existe déjà : Abcom est installé, l'essai l'écraserait.")
+        run([setup, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"])
+        self.target = self.executable = self.install_dir / "abcom.exe"
+        self.installed_by_setup = True
+
+    def uninstall(self):
+        uninstaller = self.install_dir / "unins000.exe"
+        if uninstaller.is_file():
+            run([uninstaller, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"])
+
     def launch(self, automatic):
         env = dict(os.environ,
                    ABCOM_INSTANCE=INSTANCE,
@@ -182,6 +256,11 @@ class Lab:
 
     def running(self):
         """Une instance lancée depuis l'emplacement d'essai tourne (hors superviseur)."""
+        if system() == "windows":
+            return bool(powershell(
+                "Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $env:LAB_EXE "
+                "-and $_.CommandLine -notmatch 'update-supervise' -and $_.CommandLine -match 'labo' }",
+                LAB_EXE=str(self.executable)))
         result = subprocess.run(["pgrep", "-f", f"{self.executable} labo"], capture_output=True)
         return result.returncode == 0
 
@@ -198,7 +277,13 @@ class Lab:
     def stop(self):
         # Les versions relancées par le superviseur ne sont pas nos fils : on les retrouve
         # par leur chemin, propre au banc d'essai.
-        subprocess.run(["pkill", "-f", str(self.install_dir)], check=False)
+        if system() == "windows":
+            powershell("Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and "
+                       "$_.ExecutablePath.StartsWith($env:LAB_DIR) } | ForEach-Object { "
+                       "Stop-Process -Id $_.ProcessId -Force }", LAB_DIR=str(self.install_dir))
+            time.sleep(2)
+        else:
+            subprocess.run(["pkill", "-f", str(self.install_dir)], check=False)
         for process in self.processes:
             if process.poll() is None:
                 process.send_signal(signal.SIGTERM)
@@ -225,8 +310,9 @@ def automatic(lab):
     lab.publish(NEXT)
     lab.launch(automatic=True)
     wait_for(f"{NEXT} installée au même emplacement", lambda: lab.installed_version() == NEXT)
+    # Sous Windows, la copie de secours en cours d'exécution ne part qu'au démarrage suivant.
     wait_for("redémarrage supervisé puis mise à jour confirmée",
-             lambda: not lab.pending() and not lab.backup_exists())
+             lambda: not lab.pending() and (system() == "windows" or not lab.backup_exists()))
     wait_for(f"{NEXT} en marche après le redémarrage", lab.running)
 
     lab.publish(BROKEN)
@@ -236,6 +322,10 @@ def automatic(lab):
     assert lab.installed_version() == NEXT, f"{BROKEN} réinstallée malgré le retour arrière"
     assert lab.running(), f"{NEXT} n'a pas été relancée après le retour arrière"
     log(f"OK  {BROKEN} écartée ensuite, {NEXT} conservée et en marche")
+    if lab.installed_by_setup:
+        assert windows_display_version() == NEXT, \
+            f"Windows annonce {windows_display_version()} au lieu de {NEXT}"
+        log(f"OK  « Applications installées » annonce bien {NEXT}")
     log("SCÉNARIO RÉUSSI")
 
 
@@ -256,8 +346,11 @@ def main():
     parser.add_argument("--keep", action="store_true", help="garder le dossier d'essai et le profil")
     parser.add_argument("--install-dir", type=Path,
                         help="emplacement d'installation (ex. ~/Applications/abcom-banc-essai)")
+    parser.add_argument("--installer", action="store_true",
+                        help="Windows : installer N avec l'installateur Inno Setup")
     args = parser.parse_args()
-    system()
+    if args.installer and (system() != "windows" or args.install_dir):
+        sys.exit("--installer ne vaut que sous Windows, sans --install-dir.")
     if shutil.which("minisign") is None:
         sys.exit("minisign est nécessaire (brew install minisign, ou apt install minisign).")
     if data_dir().exists():
@@ -275,7 +368,7 @@ def main():
         base = lab.package(lab.build(BASE), BASE)
         lab.package(lab.build(NEXT), NEXT)
         lab.package(lab.build(BROKEN, broken=True), BROKEN)
-        lab.install(base)
+        lab.run_installer(base) if args.installer else lab.install(base)
         lab.serve()
         manual(lab) if args.manual else automatic(lab)
         succeeded = True
@@ -286,6 +379,8 @@ def main():
         return 1
     finally:
         lab.stop()
+        if lab.installed_by_setup and not args.keep:
+            lab.uninstall()
         # Un échec garde tout pour l'analyse ; un succès ne laisse rien derrière lui.
         if succeeded and not args.keep:
             shutil.rmtree(work, ignore_errors=True)

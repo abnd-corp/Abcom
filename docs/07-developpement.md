@@ -77,7 +77,7 @@ Le laboratoire n'est jamais copié dans le dépôt : `run.py` appelle `lab.py` p
 
 ## Banc d'essai de la mise à jour
 
-`make update-lab` rejoue la mise à jour automatique de bout en bout, sous macOS ou Linux, sans publier de release. Le script `scripts/update_lab.py` :
+`make update-lab` rejoue la mise à jour automatique de bout en bout, sous macOS, Linux ou Windows, sans publier de release. Le script `scripts/update_lab.py` :
 - construit trois versions du même code en release avec la feature `update-test` : N (1.0.0-beta.90), N+1 et N+2 volontairement cassée ;
 - les empaquette au format de la release et les signe avec `scripts/sign_release.sh`, le script de la CI, avec une clé jetable ;
 - sert une fausse API GitHub sur `127.0.0.1` ;
@@ -88,7 +88,7 @@ Le scénario vérifie :
 - le redémarrage supervisé et la confirmation (copie de secours retirée) ;
 - puis le refus de la version cassée, le retour à N+1, son relancement, et qu'elle n'est pas réinstallée ensuite.
 
-`make update-lab-manual` lance N et laisse cliquer soi-même sur « Redémarrer pour mettre à jour ». Le workflow `update-lab.yml` rejoue le scénario sous Ubuntu et macOS à chaque PR qui touche la mise à jour. Un succès ne laisse rien ; un échec garde le dossier d'essai et les journaux.
+`make update-lab-manual` lance N et laisse cliquer soi-même sur « Redémarrer pour mettre à jour ». Le workflow `update-lab.yml` rejoue le scénario sous Ubuntu (x86-64 et ARM64), macOS et Windows (x86-64 et ARM64) à chaque PR qui touche la mise à jour. Sous Windows x86-64, `--installer` installe aussi N avec l'installateur Inno Setup et vérifie la version affichée par « Applications installées » après le retour arrière. Un succès ne laisse rien ; un échec garde le dossier d'essai et les journaux.
 
 La feature `update-test` ne change que la liste des releases, la clé de confiance et la version annoncée. Tout le reste est le code de production. Elle n'est jamais compilée dans une release, et sans elle les variables `ABCOM_UPDATE_TEST_*` n'ont aucun effet (test unitaire).
 
