@@ -43,6 +43,7 @@ Record prerequisites, actions, expected/observed result, OS, commit and build co
 | 2.9 | Disconnect Bob during send, then reconnect | Only one visible copy | P0 |
 | 2.10 | Start a draft, create a group and type its name, then Enter; repeat with search and rename | Nothing is typed into or sent from the conversation behind; typing resumes in the draft once closed | P0 |
 | 2.11 | Bob types in Everyone, then in a group, then privately; alice switches between conversations | The typing indicator only appears in the conversation bob is typing in | P1 |
+| 2.12 | Hover the composer, drag-select out of it, then hover the scrollbar of a message over 10 lines and the nearby buttons | I-beam while hovering and selecting; arrow on the scrollbar; buttons keep their pointer | P2 |
 
 ## 3. Delivery and read receipts
 

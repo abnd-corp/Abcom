@@ -58,6 +58,7 @@ Priorités : **P0** bloque une livraison, **P1** défaut visible, **P2** confort
 | 2.9 | Doublon | Couper le réseau de bob à l'envoi, le rétablir | Le message n'apparaît qu'**une** fois chez bob | P0 |
 | 2.10 | Saisie dans une fenêtre | Commencer un brouillon, créer un salon et taper son nom, puis Entrée ; même essai avec la recherche et le renommage | Rien ne s'écrit ni ne part dans la conversation derrière ; la frappe reprend dans le brouillon à la fermeture | P0 |
 | 2.11 | « En train d'écrire » | Bob écrit dans « Tous », puis dans un salon, puis en privé ; alice passe d'une conversation à l'autre | L'indicateur ne s'affiche que dans la conversation où bob écrit | P1 |
+| 2.12 | Pointeur de la zone d'écriture | Survoler la zone, sélectionner à la souris en sortant de la zone, puis survoler la barre de défilement d'un message de plus de 10 lignes et les boutons voisins | Barre en « I » au survol et pendant la sélection ; flèche sur la barre de défilement ; pointeur inchangé sur les boutons | P2 |
 
 # 3. Accusés de réception et de lecture
 
