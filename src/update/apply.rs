@@ -29,6 +29,8 @@ const HEALTH_WAIT: Duration = Duration::from_secs(90);
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Pending {
     pub(crate) version: Version,
+    /// Version remplacée, à réannoncer au système après un retour arrière.
+    pub(crate) previous: Version,
     /// Fichier ou bundle remplacé, et sa copie de secours (l'ancienne version).
     pub(crate) target: PathBuf,
     pub(crate) backup: PathBuf,
@@ -41,8 +43,9 @@ pub(crate) struct Pending {
 impl Pending {
     fn to_text(&self) -> String {
         format!(
-            "version={}\ntarget={}\nbackup={}\nlaunch={}\nbackup_launch={}\nfailed_starts={}\n",
+            "version={}\nprevious={}\ntarget={}\nbackup={}\nlaunch={}\nbackup_launch={}\nfailed_starts={}\n",
             self.version,
+            self.previous,
             self.target.display(),
             self.backup.display(),
             self.launch.display(),
@@ -58,6 +61,7 @@ impl Pending {
         };
         Some(Self {
             version: Version::parse(field("version")?).ok()?,
+            previous: Version::parse(field("previous")?).ok()?,
             target: field("target")?.into(),
             backup: field("backup")?.into(),
             launch: field("launch")?.into(),
@@ -136,6 +140,7 @@ pub(crate) fn install(
     let launch_in = |root: &Path| super::stage::executable(kind, root);
     let pending = Pending {
         version: version.clone(),
+        previous: current_version(),
         launch: launch_in(&target),
         backup_launch: launch_in(&backup),
         target,
@@ -346,6 +351,11 @@ pub(crate) fn rollback(data_dir: &Path, pending: &Pending) -> Result<(), String>
     }
     if let Err(error) = restore_database(data_dir) {
         tracing::error!(%error, "base non restaurée après le retour arrière");
+    }
+    // Sinon « Applications installées » et WinGet garderaient le numéro de la version refusée.
+    #[cfg(windows)]
+    if pending.target.with_file_name("unins000.exe").is_file() {
+        windows::set_display_version(&pending.previous);
     }
     record_failed_version(data_dir, &pending.version);
     let _ = std::fs::write(rollback_notice_path(data_dir), pending.version.to_string());
