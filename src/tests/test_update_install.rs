@@ -1,9 +1,5 @@
 use super::*;
 
-fn v(text: &str) -> Version {
-    Version::parse(text).unwrap()
-}
-
 #[test]
 fn flatpak_and_nix_are_managed_by_their_tools() {
     assert_eq!(
@@ -64,7 +60,6 @@ fn linux_replaces_the_appimage_file_rather_than_its_mount_point() {
 #[test]
 fn artifact_names_match_the_release_files() {
     let arch = host_arch();
-    let version = v("1.0.0-beta.5");
     let cases = [
         (
             InstallKind::Windows {
@@ -83,7 +78,7 @@ fn artifact_names_match_the_release_files() {
             InstallKind::AppImage {
                 file: PathBuf::from("/a.AppImage"),
             },
-            format!("Abcom-1.0.0-beta.5-{arch}.AppImage"),
+            format!("Abcom-{arch}.AppImage"),
         ),
         (
             InstallKind::LinuxBinary {
@@ -93,12 +88,9 @@ fn artifact_names_match_the_release_files() {
         ),
     ];
     for (kind, expected) in cases {
-        assert_eq!(kind.artifact_name(&version), Some(expected));
+        assert_eq!(kind.artifact_name(), Some(expected));
     }
-    assert_eq!(
-        InstallKind::Manual(ManualReason::Nix).artifact_name(&version),
-        None
-    );
+    assert_eq!(InstallKind::Manual(ManualReason::Nix).artifact_name(), None);
 }
 
 #[test]

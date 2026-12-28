@@ -185,6 +185,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           SIGNING_KEY: ${{ secrets.ABCOM_UPDATE_SIGNING_KEY }}
         run: |
+          sudo apt-get update
           sudo apt-get install -y minisign
           bash scripts/sign_release.sh artifacts "${RELEASE_TAG#v}" assets/update/release.pub
 
