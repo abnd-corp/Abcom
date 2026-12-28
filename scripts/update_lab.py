@@ -13,6 +13,8 @@ Tout le reste est le code de production : client HTTP, signature, extraction, es
   python3 scripts/update_lab.py            scénario automatique vérifié (N → N+1, N+2 → retour à N+1)
   python3 scripts/update_lab.py --manual   N lancé : cliquer soi-même sur « Redémarrer pour mettre à jour »
   python3 scripts/update_lab.py --installer  Windows : N installée par l'installateur Inno Setup
+  python3 scripts/update_lab.py --export DIR  construit et empaquette seulement, pour un essai sur une
+                                             machine sans chaîne de compilation (signature à refaire)
 """
 
 import argparse
@@ -219,12 +221,25 @@ class Lab:
         self.target = target
         self.executable = target / "Contents/MacOS/abcom" if target.suffix == ".app" else target
 
+    def build_installer(self, binary, setup_dir):
+        run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+             ROOT / "scripts/package_windows.ps1", "-BinaryPath", binary, "-OutputPath", setup_dir,
+             "-Arch", arch()])
+        return next(Path(setup_dir).glob("*-setup.exe"))
+
+    def export(self, folder, binaries):
+        """Archives de chaque version et, sous Windows x86-64, installateur de N."""
+        folder.mkdir(parents=True)
+        for version in binaries:
+            shutil.copytree(self.server_dir / f"v{version}", folder / f"v{version}",
+                            ignore=shutil.ignore_patterns("*.minisig"))
+        if system() == "windows" and arch() == "x86_64":
+            shutil.copy2(self.build_installer(binaries[BASE], self.work / "installateur"), folder)
+        log(f"exporté dans {folder}")
+
     def run_installer(self, binary):
         """Installe N comme un utilisateur Windows : installateur Inno Setup, sans droits admin."""
-        setup_dir = self.work / "installateur"
-        run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-             ROOT / "scripts/package_windows.ps1", "-BinaryPath", binary, "-OutputPath", setup_dir])
-        setup = next(setup_dir.glob("*-setup.exe"))
+        setup = self.build_installer(binary, self.work / "installateur")
         self.install_dir = Path(os.environ["LOCALAPPDATA"]) / "Programs/Abcom"
         if self.install_dir.exists():
             sys.exit(f"{self.install_dir} existe déjà : Abcom est installé, l'essai l'écraserait.")
@@ -346,6 +361,7 @@ def main():
     parser.add_argument("--keep", action="store_true", help="garder le dossier d'essai et le profil")
     parser.add_argument("--install-dir", type=Path,
                         help="emplacement d'installation (ex. ~/Applications/abcom-banc-essai)")
+    parser.add_argument("--export", type=Path, help="exporter les versions au lieu de les essayer")
     parser.add_argument("--installer", action="store_true",
                         help="Windows : installer N avec l'installateur Inno Setup")
     args = parser.parse_args()
@@ -365,10 +381,14 @@ def main():
     succeeded = False
     try:
         lab.create_test_key()
-        base = lab.package(lab.build(BASE), BASE)
-        lab.package(lab.build(NEXT), NEXT)
-        lab.package(lab.build(BROKEN, broken=True), BROKEN)
-        lab.run_installer(base) if args.installer else lab.install(base)
+        binaries = {BASE: lab.build(BASE), NEXT: lab.build(NEXT), BROKEN: lab.build(BROKEN, broken=True)}
+        installables = {version: lab.package(binary, version) for version, binary in binaries.items()}
+        if args.export:
+            lab.export(args.export.resolve(), binaries)
+            succeeded = True
+            return 0
+        base = installables[BASE]
+        lab.run_installer(binaries[BASE]) if args.installer else lab.install(base)
         lab.serve()
         manual(lab) if args.manual else automatic(lab)
         succeeded = True

@@ -3,6 +3,7 @@ use crate::ui::i18n;
 use crate::util::MutexExt;
 use eframe::egui;
 
+use super::close_button::{close_button, CloseSize};
 use super::composer;
 use super::emoji_picker::emoji_shortcode_trigger;
 use super::AbcomApp;
@@ -14,9 +15,9 @@ mod widgets;
 use sending::chat_wire_size;
 use sending::send_current_message;
 use widgets::{
-    action_button, attachment_chip, attachment_menu_popup, chip_remove_button, icon_button,
-    paint_plus_icon, paint_send_icon, should_send_message, AttachmentMenuAction,
-    ACTION_BUTTON_SIZE, COMPOSER_BORDER_WIDTH,
+    action_button, attachment_chip, attachment_menu_popup, icon_button, paint_plus_icon,
+    paint_send_icon, should_send_message, AttachmentMenuAction, ACTION_BUTTON_SIZE,
+    COMPOSER_BORDER_WIDTH,
 };
 #[cfg(test)]
 use widgets::{attachment_label, push_unique_paths};
@@ -178,7 +179,10 @@ impl AbcomApp {
                                             ui.with_layout(
                                                 egui::Layout::right_to_left(egui::Align::Center),
                                                 |ui| {
-                                                    if chip_remove_button(ui) {
+                                                    let cancel = self.t(i18n::ANNULER_LA_REPONSE);
+                                                    if close_button(ui, cancel, CloseSize::Item)
+                                                        .clicked()
+                                                    {
                                                         self.replying_to = None;
                                                     }
                                                     ui.add_space(4.0);
@@ -298,7 +302,11 @@ impl AbcomApp {
                                                 for line in paths.chunks(per_row) {
                                                     ui.horizontal(|ui| {
                                                         for (index, path) in line {
-                                                            if attachment_chip(ui, path, CHIP_W) {
+                                                            let remove = self
+                                                                .t(i18n::RETIRER_LA_PIECE_JOINTE);
+                                                            if attachment_chip(
+                                                                ui, path, CHIP_W, remove,
+                                                            ) {
                                                                 remove_index = Some(*index);
                                                             }
                                                         }

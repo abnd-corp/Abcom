@@ -14,6 +14,8 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ### Modifié
 - Envoi des messages : la combinaison se choisit dans Paramètres → Général (Entrée, Ctrl/Cmd+Entrée ou Maj+Entrée). Entrée envoie désormais par défaut, Maj+Entrée va à la ligne ; la zone de saisie rappelle la combinaison choisie
+- Une seule croix de fermeture pour toutes les fenêtres et les éléments qu'on retire : même dessin, rouge au survol, avec infobulle et nom accessible
+- L'aperçu d'image, les participants, le renommage et la suppression d'un contact deviennent modaux, comme les paramètres : fond assombri, fermeture par la croix, Échap ou un clic sur le fond. Le panneau GIF reste un panneau ancré, sans croix
 
 ### Corrigé
 - GIF, mèmes et stickers disponibles dans toutes les releases (Windows, macOS, Linux, AppImage, Flatpak) : la clé Klipy de production est intégrée à la compilation par la CI de release, qui échoue si elle manque. `ABCOM_KLIPY_API_KEY` reste prioritaire à l'exécution
@@ -26,6 +28,8 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 - Les sourdines et l'activation du son sont conservées au redémarrage
 - Le texte tapé dans une fenêtre (création de salon, recherche, renommage, paramètres…) ne s'écrit plus aussi dans la conversation derrière, et la touche d'envoi n'y fait plus partir le brouillon
 - « En train d'écrire » ne s'affiche que dans la conversation où la personne écrit : « Tous », un salon ou le privé. Une version antérieure n'indique pas la conversation : son indicateur n'est plus affiché, le reste fonctionne sans changement
+- La zone d'écriture affiche le pointeur de texte (barre en « I ») au survol et pendant une sélection à la souris ; sa barre de défilement garde la flèche
+- La fenêtre des participants retient elle aussi le clavier et se ferme avec Échap ; la croix de la réponse en cours annonce « Annuler la réponse » au lieu de « Retirer la pièce jointe »
 
 ### Sécurité
 - Composants mis à jour pour les avis RustSec : `serde_json` 1.0.157, `snow` 0.10.3 (chiffrement des échanges, même protocole), `curve25519-dalek` 5.1.1, `zbus` 6.9.0 ; les versions retirées de `serde` et `pin-project-lite` sont remplacées

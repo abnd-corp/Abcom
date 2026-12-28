@@ -936,6 +936,7 @@ pub fn custom_composer_input(
         egui::StrokeKind::Outside,
     );
 
+    let mut on_scrollbar = false;
     if input.is_empty() {
         ui.painter().text(
             content_rect.left_center(),
@@ -1039,6 +1040,7 @@ pub fn custom_composer_input(
 
             let scroll_id = response.id.with("scrollbar");
             let scroll_resp = ui.interact(track, scroll_id, egui::Sense::click_and_drag());
+            on_scrollbar = scroll_resp.hovered();
             if (scroll_resp.clicked() || scroll_resp.dragged()) && max_scroll > 0.0 {
                 if let Some(pos) = scroll_resp.interact_pointer_pos() {
                     let rel = ((pos.y - track.top()) / track.height()).clamp(0.0, 1.0);
@@ -1073,6 +1075,11 @@ pub fn custom_composer_input(
                 );
             }
         }
+    }
+
+    // Une sélection garde la barre en I hors de la zone ; l'ascenseur garde la flèche.
+    if response.dragged() || (response.hovered() && !on_scrollbar) {
+        ui.set_cursor_icon(egui::CursorIcon::Text);
     }
 
     (response, submit, changed, overflow_paste)

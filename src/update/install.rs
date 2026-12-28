@@ -3,8 +3,6 @@
 
 use std::path::{Path, PathBuf};
 
-use semver::Version;
-
 /// Pourquoi une nouvelle version ne s'installe pas toute seule.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ManualReason {
@@ -73,12 +71,12 @@ impl InstallKind {
     }
 
     /// Nom de l'artefact de release pour cette installation et cette machine.
-    pub(crate) fn artifact_name(&self, version: &Version) -> Option<String> {
+    pub(crate) fn artifact_name(&self) -> Option<String> {
         let arch = host_arch();
         match self {
             Self::Windows { .. } => Some(format!("abcom-windows-{arch}.zip")),
             Self::MacBundle { .. } => Some("abcom-macos-universal.tar.gz".to_string()),
-            Self::AppImage { .. } => Some(format!("Abcom-{version}-{arch}.AppImage")),
+            Self::AppImage { .. } => Some(format!("Abcom-{arch}.AppImage")),
             Self::LinuxBinary { .. } => Some(format!("abcom-linux-{arch}.tar.gz")),
             Self::Manual(_) => None,
         }

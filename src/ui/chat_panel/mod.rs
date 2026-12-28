@@ -3,6 +3,7 @@ use eframe::egui;
 
 use crate::util::{human_bytes, MutexExt};
 
+use super::dialog::Modal;
 use super::snapshot::ReceiptStatus;
 use super::{AbcomApp, ReplyTarget, UiLanguage};
 
@@ -559,56 +560,64 @@ impl AbcomApp {
                 (None, None) => self.t(i18n::TOUS_2).to_string(),
             };
             let mut open = self.modals.participants_open;
-            egui::Window::new(self.t(i18n::PARTICIPANTS))
-                .open(&mut open)
-                .resizable(false)
-                .collapsible(false)
-                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-                .show(ctx, |ui| {
-                    ui.label(
-                        egui::RichText::new(format!(
-                            "{}: {}",
-                            self.t(i18n::CONVERSATION),
-                            conv_name
-                        ))
-                        .strong(),
-                    );
-                    ui.separator();
-                    if sel_conv.is_none() {
-                        for peer in peers.iter() {
-                            ui.label(self.user_label(&peer.username));
-                        }
-                        if peers.is_empty() {
-                            ui.label(self.t(i18n::AUCUN_PARTICIPANT_CONNECTE));
-                        }
-                    } else if let Some(group) = &group_view {
-                        // Membres du salon : présence, couronne du
-                        // propriétaire, « (vous) » pour soi.
-                        for member in &group.members {
-                            let online = *member == my_name2
-                                || peers.iter().any(|p| p.username == *member && p.online);
-                            let dot = if online { "🟢" } else { "🔴" };
-                            let mut line = format!("{dot} {}", self.user_label(member));
-                            if *member == group.owner {
-                                line.push_str(" 👑");
+            // Une longue liste défile au lieu de pousser l'en-tête hors de la fenêtre.
+            let max_list_height = (ctx.content_rect().height() - 140.0).max(80.0);
+            Modal::new(
+                "participants_modal",
+                self.t(i18n::PARTICIPANTS),
+                self.t(i18n::FERMER),
+                300.0,
+            )
+            .show(ctx, &mut open, |ui| {
+                egui::ScrollArea::vertical()
+                    .max_height(max_list_height)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "{}: {}",
+                                self.t(i18n::CONVERSATION),
+                                conv_name
+                            ))
+                            .strong(),
+                        );
+                        ui.separator();
+                        if sel_conv.is_none() {
+                            for peer in peers.iter() {
+                                ui.label(self.user_label(&peer.username));
                             }
-                            if *member == my_name2 {
-                                line.push(' ');
-                                line.push_str(self.t(i18n::VOUS));
+                            if peers.is_empty() {
+                                ui.label(self.t(i18n::AUCUN_PARTICIPANT_CONNECTE));
                             }
-                            ui.label(line);
+                        } else if let Some(group) = &group_view {
+                            // Membres du salon : présence, couronne du
+                            // propriétaire, « (vous) » pour soi.
+                            for member in &group.members {
+                                let online = *member == my_name2
+                                    || peers.iter().any(|p| p.username == *member && p.online);
+                                let dot = if online { "🟢" } else { "🔴" };
+                                let mut line = format!("{dot} {}", self.user_label(member));
+                                if *member == group.owner {
+                                    line.push_str(" 👑");
+                                }
+                                if *member == my_name2 {
+                                    line.push(' ');
+                                    line.push_str(self.t(i18n::VOUS));
+                                }
+                                ui.label(line);
+                            }
+                        } else {
+                            ui.label(format!(
+                                "{} ({})",
+                                self.user_label(&my_name2),
+                                self.t(i18n::VOUS_3)
+                            ));
+                            if let Some(peer) = sel_conv {
+                                ui.label(self.user_label(&peer));
+                            }
                         }
-                    } else {
-                        ui.label(format!(
-                            "{} ({})",
-                            self.user_label(&my_name2),
-                            self.t(i18n::VOUS_3)
-                        ));
-                        if let Some(peer) = sel_conv {
-                            ui.label(self.user_label(&peer));
-                        }
-                    }
-                });
+                    });
+            });
             self.modals.participants_open = open;
         }
     }
@@ -627,12 +636,10 @@ impl AbcomApp {
             let mut open = true;
             let mut do_save = false;
             let mut do_clear = false;
-            egui::Window::new(title)
-                .open(&mut open)
-                .resizable(false)
-                .collapsible(false)
-                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-                .show(ctx, |ui| {
+            Modal::new("rename_modal", title, self.t(i18n::FERMER), 320.0).show(
+                ctx,
+                &mut open,
+                |ui| {
                     ui.label(format!("{}: {}", lbl_original, target));
                     ui.add_space(6.0);
                     ui.add(
@@ -645,7 +652,8 @@ impl AbcomApp {
                         do_save = ui.button(save_lbl).clicked();
                         do_clear = ui.button(clear_lbl).clicked();
                     });
-                });
+                },
+            );
 
             if do_save {
                 let trimmed = self.modals.rename_input.trim();
@@ -672,21 +680,22 @@ impl AbcomApp {
             let mut open = true;
             let mut do_delete = false;
             let mut do_cancel = false;
-            egui::Window::new(title)
-                .open(&mut open)
-                .resizable(false)
-                .collapsible(false)
-                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-                .show(ctx, |ui| {
-                    ui.label(&target);
-                    ui.add_space(6.0);
-                    ui.label(warning);
-                    ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        do_delete = ui.button(confirm_lbl).clicked();
-                        do_cancel = ui.button(cancel_lbl).clicked();
-                    });
+            Modal::new(
+                "delete_conversation_modal",
+                title,
+                self.t(i18n::FERMER),
+                360.0,
+            )
+            .show(ctx, &mut open, |ui| {
+                ui.label(&target);
+                ui.add_space(6.0);
+                ui.label(warning);
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    do_delete = ui.button(confirm_lbl).clicked();
+                    do_cancel = ui.button(cancel_lbl).clicked();
                 });
+            });
 
             if do_delete {
                 let was_selected = self.state.lock_safe().selected_conversation.as_deref()

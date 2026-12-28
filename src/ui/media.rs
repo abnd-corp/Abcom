@@ -113,6 +113,10 @@ pub(crate) enum MediaAction {
     Download,
 }
 
+/// Place prise autour de l'image de la visionneuse : en-tête, bouton et marges.
+const VIEWER_CHROME_HEIGHT: f32 = 140.0;
+const VIEWER_MIN_WIDTH: f32 = 280.0;
+
 /// Largeur d'affichage qui respecte les bornes `max_w`/`max_h` tout en gardant
 /// le ratio de la texture (on ne contraint que la largeur, egui gère le reste).
 fn fitted_width(texture: &egui::TextureHandle, max_w: f32, max_h: f32) -> f32 {
@@ -606,33 +610,37 @@ impl AbcomApp {
         let mut open = true;
         let mut download = false;
         let screen = ctx.viewport_rect();
-        egui::Window::new(title)
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .show(ctx, |ui| {
-                if let Some(texture) = &texture {
-                    let width = fitted_width(texture, screen.width() * 0.85, screen.height() * 0.8);
-                    ui.add(
-                        egui::Image::new(egui::load::SizedTexture::new(
-                            texture.id(),
-                            texture.resolution_vec2(),
-                        ))
-                        .max_width(width)
-                        .maintain_aspect_ratio(true)
-                        .corner_radius(8.0),
-                    );
-                } else {
-                    ui.label(unavailable);
-                }
-                ui.add_space(8.0);
+        let max_height = (screen.height() * 0.8).min(screen.height() - VIEWER_CHROME_HEIGHT);
+        let image_width = texture
+            .as_ref()
+            .map(|texture| fitted_width(texture, screen.width() * 0.85, max_height));
+        // Une petite image ou un message d'erreur gardent une boîte lisible.
+        let width = image_width.unwrap_or(0.0).max(VIEWER_MIN_WIDTH);
+        super::dialog::Modal::new("media_viewer_modal", title, self.t(i18n::FERMER), width).show(
+            ctx,
+            &mut open,
+            |ui| {
                 ui.vertical_centered(|ui| {
+                    if let (Some(texture), Some(image_width)) = (&texture, image_width) {
+                        ui.add(
+                            egui::Image::new(egui::load::SizedTexture::new(
+                                texture.id(),
+                                texture.resolution_vec2(),
+                            ))
+                            .max_width(image_width)
+                            .maintain_aspect_ratio(true)
+                            .corner_radius(8.0),
+                        );
+                    } else {
+                        ui.label(unavailable);
+                    }
+                    ui.add_space(8.0);
                     if ui.button(download_label).clicked() {
                         download = true;
                     }
                 });
-            });
+            },
+        );
 
         if download {
             self.download_media(&id, &filename);
