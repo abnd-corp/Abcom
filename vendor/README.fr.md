@@ -6,7 +6,7 @@ Ces sources sont des correctifs locaux de projets amont actifs, pas des versions
 
 | Source | Version importée | Adaptation locale |
 | --- | --- | --- |
-| AccessKit : accesskit_unix, accesskit_atspi_common | 0.24.1, 0.21.1 | Types, constructeurs, enregistrement des objets et exécution des connexions zbus 6 |
+| AccessKit : accesskit_unix, accesskit_atspi_common | 0.24.2, 0.21.2 | Types, constructeurs, enregistrement des objets et exécution des connexions zbus 6 |
 | AT-SPI : atspi, atspi-common, atspi-proxies | 0.29.0, 0.13.0, 0.13.0 | Codecs et proxies zbus 6 ; décodage explicite et vérifié des événements standard/Qt |
 | KSNI | 0.3.7 | Portage amont zbus 6 adapté au manifeste du paquet publié |
 
@@ -23,5 +23,7 @@ Suivre [AccessKit](https://github.com/AccessKit/accesskit), [AT-SPI](https://git
 Exécuter `make check`, `make check-dbus` et le test d'intégration D-Bus Linux. `check-dbus` vérifie les trois adaptateurs d'accessibilité, dont les deux runtimes AccessKit séparément, avec des manifestes jetables et les correctifs de l'application. Vérifier tray, menu, badge et arbre AT-SPI sur les bureaux Linux de test. Les correctifs Cargo s'appliquent aussi à la résolution des dépendances macOS/Windows ; ils ne changent que les adaptateurs d'exécution Linux.
 
 Sous Linux, `dbus-run-session -- python3 scripts/test_dbus_adapters.py --ksni` vérifie aussi la bibliothèque KSNI. Son manifeste de test jetable exclut GTK et les portails réservés aux exemples amont.
+
+AccessKit 0.24.2 et AT-SPI 0.29 sont encore sur zbus 5. KSNI 0.4.0 intègre le portage, mais `tray-icon` 0.28 demande KSNI 0.3. Un `cargo update` qui affiche `patch ... was not used` a abandonné un correctif local : le reporter ou garder la version précédente.
 
 Dès qu'une version amont intègre le portage, retirer ensemble son entrée `[patch.crates-io]` et ses sources, actualiser le lockfile puis relancer les audits et tests natifs. Supprimer ce dossier lorsque les six correctifs sont devenus inutiles. Voir la [décision](../docs/adr/0001-dbus-maintained.fr.md).
