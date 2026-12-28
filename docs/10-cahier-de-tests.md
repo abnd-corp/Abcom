@@ -59,6 +59,7 @@ Priorités : **P0** bloque une livraison, **P1** défaut visible, **P2** confort
 | 2.10 | Saisie dans une fenêtre | Commencer un brouillon, créer un salon et taper son nom, puis Entrée ; même essai avec la recherche et le renommage | Rien ne s'écrit ni ne part dans la conversation derrière ; la frappe reprend dans le brouillon à la fermeture | P0 |
 | 2.11 | « En train d'écrire » | Bob écrit dans « Tous », puis dans un salon, puis en privé ; alice passe d'une conversation à l'autre | L'indicateur ne s'affiche que dans la conversation où bob écrit | P1 |
 | 2.12 | Pointeur de la zone d'écriture | Survoler la zone, sélectionner à la souris en sortant de la zone, puis survoler la barre de défilement d'un message de plus de 10 lignes et les boutons voisins | Barre en « I » au survol et pendant la sélection ; flèche sur la barre de défilement ; pointeur inchangé sur les boutons | P2 |
+| 2.13 | Croix de fermeture | Ouvrir paramètres, création et gestion de salon, participants, renommage, suppression et aperçu d'image, en thème clair puis sombre ; fermer chacune par la croix, par Échap puis par un clic sur le fond | Même croix au même endroit, rouge au survol, infobulle « Fermer » ; l'arrière reste inaccessible tant que la fenêtre est ouverte | P1 |
 
 # 3. Accusés de réception et de lecture
 
