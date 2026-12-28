@@ -42,9 +42,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y minisign libasound2-dev libxkbcommon-dev libxkbcommon-x11-0 libx11-dev libxcursor-dev libxi-dev libxrandr-dev libvulkan1 mesa-vulkan-drivers libgl1-mesa-dri xvfb xauth dbus-x11
+      # Archive officielle épinglée : le paquet Chocolatey est resté en 0.8, sans l'option -W.
       - name: Dépendances (Windows)
         if: runner.os == 'Windows'
-        run: choco install minisign -y --no-progress
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --location -o "$RUNNER_TEMP/minisign.zip" \
+            https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-win64.zip
+          echo "c96dba875b7b8ad9c0e5f1341182ee1854f03f8b0315dfd7faa39a9770297bf9  $RUNNER_TEMP/minisign.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/minisign.zip" -d "$RUNNER_TEMP"
+          arch=x86_64
+          [ "$RUNNER_ARCH" = ARM64 ] && arch=aarch64
+          cygpath -w "$RUNNER_TEMP/minisign-win64/$arch" >> "$GITHUB_PATH"
       - name: Dépendances (macOS)
         if: runner.os == 'macOS'
         run: brew install minisign
