@@ -1,5 +1,5 @@
 use super::i18n;
-use super::{sound::play_notification_sound, AbcomApp};
+use super::AbcomApp;
 use crate::app::AppState;
 use crate::message::{
     AppEvent, AvatarRequest, ChatMessage, GroupAction, GroupEvent, MessageAck, MessageAckRequest,
@@ -68,11 +68,15 @@ impl AbcomApp {
                     let label = self.t(i18n::LA_CLE_D_IDENTITE_A_CHANGE);
                     self.last_notification = Some(format!("⚠️ {} : {}", username, label));
                     self.notification_time = std::time::Instant::now();
-                    if self.window_hidden {
-                        Self::notify_native(format!("⚠️ {username}"), label.to_string());
-                    } else if self.enable_sound_notifications {
-                        play_notification_sound();
-                    }
+                    let open = s.selected_conversation.as_deref() == Some(username.as_str());
+                    let conversation = Some(username.clone());
+                    self.alert(
+                        format!("⚠️ {username}"),
+                        label.to_string(),
+                        conversation,
+                        open,
+                        false,
+                    );
                 }
                 AppEvent::SearchResults { query, messages } => {
                     // Résultat d'une frappe plus ancienne : la requête a changé
@@ -152,6 +156,7 @@ impl AbcomApp {
                     s.prepend_older_messages(messages, oldest_rowid);
                     self.loading_older = false;
                 }
+                AppEvent::ProfileReceived(announce) => s.apply_profile(&announce),
                 AppEvent::AvatarReceived(announce) => {
                     let from = announce.from.clone();
                     s.set_peer_avatar(announce.from, announce.png);
@@ -340,9 +345,12 @@ impl AbcomApp {
 
         s.add_message(msg.clone());
         if msg.from != s.my_username {
+            // Nom choisi et nom de session : une notification ne doit pas pouvoir usurper.
+            let author =
+                super::profile::name_with_session(&s.peer_display_name(&msg.from), &msg.from);
             self.last_notification = Some(match &group_conv {
-                Some(conv) => format!("{} · {}: {}", conv, msg.from, msg.content),
-                None => format!("{}: {}", msg.from, msg.content),
+                Some(conv) => format!("{} · {}: {}", conv, author, msg.content),
+                None => format!("{}: {}", author, msg.content),
             });
             self.notification_time = std::time::Instant::now();
             self.has_unread = true;
@@ -357,15 +365,8 @@ impl AbcomApp {
             };
             let already_in_conv = s.selected_conversation == source_conv;
             let conv_muted = self.muted_conversations.contains(&source_conv);
-            if self.window_hidden {
-                // Fenêtre repliée : notification système native
-                // (aperçu selon la préférence), pas de bip interne.
-                if !conv_muted {
-                    Self::notify_native(msg.from.clone(), self.native_body_for(&msg.content));
-                }
-            } else if self.enable_sound_notifications && !already_in_conv && !conv_muted {
-                play_notification_sound();
-            }
+            let body = self.notification_body(&msg.content);
+            self.alert(author, body, source_conv, already_in_conv, conv_muted);
         }
     }
 
@@ -415,6 +416,10 @@ impl AbcomApp {
             outbox_flush.extend(requests);
         }
 
+        // Notre nom affiché, à chaque découverte : vide, il efface un ancien nom chez ce pair.
+        let profile = s.profile_announce();
+        self.send_profile(username.clone(), addr, profile);
+
         // Première découverte (depuis le dernier envoi) : on partage
         // notre avatar pour qu'il s'affiche chez ce pair.
         if !self.avatar_sent_to.contains(&username) {
@@ -454,11 +459,11 @@ impl AbcomApp {
             self.last_notification = Some(format!("{} {}", from, label));
             self.notification_time = std::time::Instant::now();
             self.has_unread = true;
-            if self.window_hidden {
-                Self::notify_native(from.clone(), label.to_string());
-            } else if self.enable_sound_notifications {
-                play_notification_sound();
-            }
+            let conversation = source_conversation(msg.to_user.as_deref(), &from);
+            let open = s.selected_conversation == conversation;
+            let muted = self.muted_conversations.contains(&conversation);
+            let author = super::profile::name_with_session(&s.peer_display_name(&from), &from);
+            self.alert(author, label.to_string(), conversation, open, muted);
         }
     }
 
@@ -487,11 +492,11 @@ impl AbcomApp {
             self.last_notification = Some(format!("{} {}", offer.from, label));
             self.notification_time = std::time::Instant::now();
             self.has_unread = true;
-            if self.window_hidden {
-                Self::notify_native(offer.from.clone(), label.to_string());
-            } else if self.enable_sound_notifications {
-                play_notification_sound();
-            }
+            let conversation = source_conversation(offer.to_user.as_deref(), &offer.from);
+            let open = self.state.lock_safe().selected_conversation == conversation;
+            let muted = self.muted_conversations.contains(&conversation);
+            let author = self.user_label(&offer.from);
+            self.alert(author, label.to_string(), conversation, open, muted);
             self.media.pending_offers.push(offer);
         }
     }
@@ -628,6 +633,15 @@ fn apply_group_event(s: &mut AppState, peer: &str, event: GroupEvent) {
                 s.apply_group_delete(&group_id);
             }
         }
+    }
+}
+
+/// Conversation d'un message reçu : « Tous » (`None`), le salon (`#…`) ou l'expéditeur.
+pub(crate) fn source_conversation(to_user: Option<&str>, from: &str) -> Option<String> {
+    match to_user {
+        None => None,
+        Some(to) if to.starts_with('#') => Some(to.to_string()),
+        Some(_) => Some(from.to_string()),
     }
 }
 

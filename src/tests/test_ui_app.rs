@@ -76,6 +76,7 @@ fn test_app() -> AbcomApp {
             send_media_tx,
             media_offer_rx,
             trust: Arc::new(TrustStore::new(HashMap::new(), None)),
+            runtime: None,
         },
     )
 }
@@ -406,6 +407,7 @@ fn settings_window_fits_in_every_window_size_and_tab() {
             for tab in [
                 SettingsTab::Profile,
                 SettingsTab::General,
+                SettingsTab::Notifications,
                 SettingsTab::Appearance,
                 SettingsTab::Storage,
                 SettingsTab::Credits,
@@ -421,6 +423,7 @@ fn settings_window_fits_in_every_window_size_and_tab() {
                     match tab {
                         SettingsTab::Profile => "Profil",
                         SettingsTab::General => "Général",
+                        SettingsTab::Notifications => "Notifications",
                         SettingsTab::Appearance => "Apparence",
                         SettingsTab::Storage => "Stockage",
                         SettingsTab::Credits => "Crédits",
@@ -442,4 +445,86 @@ fn settings_window_keeps_its_size_on_a_large_screen() {
         rect.width() >= 760.0 && rect.height() >= 560.0,
         "sur grand écran la fenêtre garde sa taille nominale : {rect:?}"
     );
+}
+
+/// Le fil n'affiche que le nom choisi ; un clic sur ce nom ouvre la fiche, qui montre aussi
+/// le nom de session.
+#[test]
+fn clicking_an_author_opens_a_card_with_both_names() {
+    use egui_kittest::kittest::Queryable as _;
+
+    let mut app = test_app();
+    {
+        let mut s = app.state.lock().unwrap();
+        s.add_peer("alice".into(), "127.0.0.1:9000".parse().unwrap());
+        s.apply_profile(&crate::message::ProfileAnnounce {
+            from: "alice".into(),
+            display_name: "Alice Martin".into(),
+        });
+        s.selected_conversation = Some("alice".into());
+        s.add_message(crate::message::ChatMessage {
+            from: "alice".into(),
+            content: "bonjour".into(),
+            timestamp: "12:00".into(),
+            timestamp_epoch: None,
+            to_user: Some("moi".into()),
+            media: None,
+            reply_to: None,
+            nonce: None,
+        });
+    }
+    let ready = std::cell::Cell::new(false);
+    let mut harness = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(900.0, 500.0))
+        .build_ui(move |root| {
+            if !ready.get() {
+                crate::ui::appearance::apply(
+                    root.ctx(),
+                    crate::ui::themes::BuiltinTheme::Classic,
+                    &Default::default(),
+                );
+                ready.set(true);
+                return;
+            }
+            {
+                let s = app.state.lock().unwrap();
+                app.sidebar_cache.refresh(&s);
+                app.chat_cache.refresh(
+                    &s,
+                    app.ui_language,
+                    &app.emoji.map,
+                    true,
+                    &crate::ui::theme::ResolvedTheme::classic(),
+                );
+            }
+            app.show_central_panel(root);
+        });
+    for _ in 0..3 {
+        harness.step();
+    }
+    assert!(
+        harness.query_by_label("alice").is_none(),
+        "le nom de session n'apparaît pas dans le fil ni l'en-tête"
+    );
+    let authors = harness.query_all_by_label("Alice Martin").count();
+    assert!(
+        authors >= 2,
+        "titre de la conversation et auteur du message"
+    );
+
+    harness
+        .query_all_by_label("Alice Martin")
+        .last()
+        .unwrap()
+        .click();
+    for _ in 0..3 {
+        harness.step();
+    }
+    assert!(
+        harness.query_by_label("alice").is_some(),
+        "nom de session dans la fiche"
+    );
+    assert!(harness
+        .query_by_label(i18n::PROFIL.get(UiLanguage::French))
+        .is_some());
 }

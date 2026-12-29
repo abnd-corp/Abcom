@@ -99,23 +99,22 @@ pub(crate) fn show_avatar(
     texture: Option<&egui::TextureHandle>,
     name: &str,
     size: f32,
-) {
+) -> egui::Response {
     let corner = avatar_corner(size);
     match texture {
-        Some(texture) => {
-            ui.add_sized(
-                [size, size],
-                egui::Image::new(egui::load::SizedTexture::new(
-                    texture.id(),
-                    egui::vec2(size, size),
-                ))
-                .corner_radius(corner),
-            );
-        }
+        Some(texture) => ui.add_sized(
+            [size, size],
+            egui::Image::new(egui::load::SizedTexture::new(
+                texture.id(),
+                egui::vec2(size, size),
+            ))
+            .corner_radius(corner),
+        ),
         None => {
-            let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
+            let (rect, response) =
+                ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
             if !ui.is_rect_visible(rect) {
-                return;
+                return response;
             }
             let painter = ui.painter();
             painter.rect_filled(rect, corner, placeholder_color(name));
@@ -131,6 +130,7 @@ pub(crate) fn show_avatar(
                 egui::FontId::proportional(size * 0.42),
                 egui::Color32::WHITE,
             );
+            response
         }
     }
 }
