@@ -1,4 +1,4 @@
-.PHONY: all build release install uninstall run run2 rung run-multi run-windows help clean check check-dbus test testv test-verbose test-module test-watch deploy-bin install-bin check-docs e2e
+.PHONY: update-lab update-lab-manual all build release install uninstall run run2 rung run-multi run-windows help clean check check-dbus test testv test-verbose test-module test-watch deploy-bin install-bin check-docs e2e
 
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 CARGO := cargo
@@ -33,6 +33,14 @@ e2e:
 
 check-docs:
 	python3 scripts/check_docs.py
+
+## Banc d'essai de la mise à jour : N → N+1 puis version cassée → retour arrière (vérifié)
+update-lab:
+	python3 scripts/update_lab.py
+
+## Banc d'essai de la mise à jour, à cliquer soi-même (bouton « Redémarrer pour mettre à jour »)
+update-lab-manual:
+	python3 scripts/update_lab.py --manual
 
 ## Vérifie les adaptateurs d'accessibilité Linux portés vers zbus 6
 check-dbus:

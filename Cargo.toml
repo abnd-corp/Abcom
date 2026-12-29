@@ -27,8 +27,8 @@ required-features = ["tray"]
 name = "check_macos_dock_after_frame"
 
 [dependencies]
-unicode-segmentation = "1.13"
-tokio = { version = "1.54.1", features = [
+unicode-segmentation = "1.14"
+tokio = { version = "1.55.0", features = [
     "rt-multi-thread",
     "net",
     "time",
@@ -37,8 +37,8 @@ tokio = { version = "1.54.1", features = [
     "fs",
     "macros",
 ] }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 # Renderer wgpu (Metal natif sur macOS, Vulkan/DX12 ailleurs) au lieu de Glow :
 # OpenGL est déprécié sur macOS et y est émulé au-dessus de Metal, au prix d'un
 # contexte GPU d'une quarantaine de Mo pour une UI 2D. La feature `glow` est
@@ -46,33 +46,40 @@ serde_json = "1.0.154"
 # n'est plus lié. La crate `glow` reste compilée sur Windows et Linux — c'est
 # le backend GLES interne de wgpu, via `wgpu-hal` ; il ne sert que de repli et
 # n'existe pas sur macOS.
-eframe = { version = "0.37.0", default-features = false, features = [
+eframe = { version = "0.38.1", default-features = false, features = [
     "accesskit",
     "default_fonts",
     "wgpu",
     "wayland",
     "x11",
 ] }
-egui = { version = "0.37.0", features = ["monochrome_emoji_fonts"] }
-egui_extras = { version = "0.37.0", features = ["image", "http", "gif", "webp"] }
+egui = { version = "0.38.1", features = ["monochrome_emoji_fonts"] }
+egui_extras = { version = "0.38.1", features = ["image", "http", "gif", "webp"] }
 ehttp = "0.7.3"
+# Mise à jour automatique : déjà dans l'arbre (via ehttp et ureq), mêmes fonctionnalités, aucune
+# nouvelle crate. ureq en direct pour le flux du téléchargement et le contrôle des redirections,
+# semver pour l'ordre des versions (`beta.10` après `beta.9`), base64 pour les signatures minisign.
+# `~` : 3.6 passe TLS de ring à aws-lc-rs (chaîne C, CMake et NASM) ; montée à décider à part.
+ureq = "~3.5.2"
+semver = "1.0.28"
+base64 = "0.23.1"
 # Heure locale correcte sur les trois OS, même en multithread (chrono : RUSTSEC-2026-0543).
-jiff = "1.0.0"
-anyhow = "1.0.104"
+jiff = "1.1.1"
+anyhow = "1.0.105"
 dirs = "7.0.0"
 # `bmp` fait partie des extensions traitées comme images (cf.
 # `MediaAttachment::is_image_filename`) : sans le décodeur, ces fichiers
 # s'affichaient en vignette cassée au lieu de s'ouvrir.
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 rfd = "0.18.0"
-walkdir = "2.5.0"
-socket2 = { version = "0.6.5", features = ["all"] }
-resvg = { version = "0.50.0", optional = true }
+walkdir = "3.1.1"
+socket2 = { version = "0.6.7", features = ["all"] }
+resvg = { version = "0.51.0", optional = true }
 # Un seul backend deflate : la feature `deflate` tire aussi zopfli, qui
 # n'est jamais exercé au niveau de compression par défaut.
-zip = { version = "9.5.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
-rusqlite = { version = "0.42.0", features = ["bundled"] }
-snow = "0.10.0"
+zip = { version = "9.10.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+snow = "0.10.3"
 # Signature des annonces de découverte (clé dérivée de l'identité Noise).
 ed25519-dalek = "3.0.0"
 blake2 = "0.11.0"
@@ -81,14 +88,13 @@ wuff = "0.2.10"
 # Sons de notification : seule la lecture est utilisée (tonalités
 # synthétisées), aucun décodeur de format n'est nécessaire.
 rodio = { version = "0.23.0", default-features = false, features = ["playback"], optional = true }
-tray-icon = { version = "0.26.1", default-features = false, features = ["ksni"], optional = true }
-notify-rust = "4.19.0"
-auto-launch = "0.6.0"
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter", "registry"] }
+tray-icon = { version = "0.28.0", default-features = false, features = ["ksni"], optional = true }
+auto-launch = "0.6.1"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "registry"] }
 # Journal fichier : sur un binaire release sans console, le hook de panique
 # donne la cause d'un crash mais rien de ce qui l'a précédé.
-tracing-appender = "0.2.5"
+tracing-appender = "0.2.6"
 # HWND natif (via eframe::Frame) pour replier la fenêtre dans le tray sous
 # Windows sans la détruire (déplacement hors écran + style « outil »).
 raw-window-handle = "0.6.2"
@@ -102,8 +108,8 @@ libmimalloc-sys = { version = "0.1.49", features = ["extended"] }
 
 [dev-dependencies]
 # Test d'interface réel : pilote les widgets via AccessKit (clics, frappe).
-egui_kittest = "0.37.0"
-egui = "0.37.0"
+egui_kittest = "0.38.1"
+egui = "0.38.1"
 
 [build-dependencies]
 # Intègre l'ICO dans le PE Windows, y compris depuis une chaîne GNU croisée.
@@ -116,6 +122,9 @@ tray = ["dep:tray-icon"]
 # Son de notification. Tire ALSA (`libasound2-dev`) sur Linux, pour deux
 # tonalités synthétisées : la désactiver retire le bip, rien d'autre.
 sound = ["dep:rodio"]
+# Banc d'essai de la mise à jour (scripts/update_lab.py) : source, clé et version remplaçables
+# par l'environnement. Jamais dans une release.
+update-test = []
 # Import d'un avatar SVG (rasterisation via resvg — dépendance lourde,
 # désactivée par défaut : binaire et compilation nettement plus légers).
 avatar-svg = ["dep:resvg"]
@@ -123,26 +132,51 @@ avatar-svg = ["dep:resvg"]
 [target.'cfg(target_os = "linux")'.dependencies]
 # Thème clair/sombre du bureau (portail XDG) et hôte de tray (StatusNotifierWatcher) ;
 # déjà présent dans l'arbre via KSNI, mêmes fonctionnalités, aucune nouvelle crate.
-zbus = { version = "6.2.1", default-features = false, features = ["proxy"] }
+zbus = { version = "6.9.0", default-features = false, features = ["proxy"] }
 
-[target.'cfg(windows)'.dependencies]
-# Replier la fenêtre dans le tray sans la détruire : on la sort de l'écran et
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+# Notifications système de Windows (toasts) et Linux (D-Bus) ; macOS passe par UserNotifications.
+notify-rust = "4.19.1"
+
+[target.'cfg(windows)'.dependencies]# Replier la fenêtre dans le tray sans la détruire : on la sort de l'écran et
 # de la barre des tâches (style « outil ») tout en la gardant « visible » pour
 # Windows, afin que la boucle egui continue de tourner (tray + notifications).
 # Console : l'aide et les erreurs rejoignent le terminal appelant (application graphique).
+# COM et registre : pastille de la barre des tâches, identité des notifications (HKCU).
+# Threading/SystemInformation : architecture réelle de la machine pour la mise à jour ;
+# Registry : version affichée par Windows et WinGet après une mise à jour.
 windows-sys = { version = "0.61.2", features = [
     "Win32_Foundation",
     "Win32_UI_WindowsAndMessaging",
     "Win32_Graphics_Gdi",
     "Win32_UI_HiDpi",
     "Win32_System_Console",
+    "Win32_System_Com",
+    "Win32_System_Threading",
+    "Win32_System_SystemInformation",
+    "Win32_System_Registry",
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-# Bascule Dock/Accessory quand la fenêtre est repliée dans la barre de menus
-# (versions alignées sur celles déjà présentes via tray-icon/winit).
+# Bascule Dock/Accessory quand la fenêtre est repliée dans la barre de menus, et pastille
+# du Dock (versions alignées sur celles déjà présentes via tray-icon/winit).
 objc2 = "0.6.5"
-objc2-foundation = { version = "0.3.2", features = ["NSThread", "NSData", "NSBundle"] }
+objc2-foundation = { version = "0.3.2", features = ["NSThread", "NSData", "NSBundle", "NSError"] }
+# Notifications système (UNUserNotificationCenter) : l'ancienne API de notify-rust ne délivre
+# plus rien sur les macOS récents. Déjà dans Cargo.lock, mêmes versions qu'objc2.
+objc2-user-notifications = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "bitflags",
+    "block2",
+    "UNNotification",
+    "UNNotificationContent",
+    "UNNotificationRequest",
+    "UNNotificationResponse",
+    "UNNotificationSettings",
+    "UNNotificationTrigger",
+    "UNUserNotificationCenter",
+] }
+block2 = "0.6.2"
 objc2-app-kit = { version = "0.3.2", features = [
     "NSApplication",
     "NSResponder",
@@ -154,6 +188,8 @@ objc2-app-kit = { version = "0.3.2", features = [
     "NSButton",
     "NSControl",
     "NSView",
+    "NSDockTile",
+    "NSAppearance",
 ] }
 
 # Binaire compact et rapide : LTO inter-crates, une seule unité de codegen,

@@ -3,6 +3,7 @@ use eframe::egui;
 
 use crate::util::{human_bytes, MutexExt};
 
+use super::dialog::Modal;
 use super::snapshot::ReceiptStatus;
 use super::{AbcomApp, ReplyTarget, UiLanguage};
 
@@ -37,9 +38,13 @@ impl AbcomApp {
         panel.show(ui, |ui| {
             let rows = self.chat_cache.rows.clone();
             let my_name = self.chat_cache.my_name.clone();
-            self.show_conversation_header(ui);
+            let header = self.show_conversation_header(ui);
+            if self.update_header_button(ui, header) {
+                self.restart_to_update(ctx);
+            }
 
             self.show_participants_window(ctx);
+            self.show_profile_card(ctx);
             self.show_rename_contact_modal(ctx);
             self.show_delete_conversation_modal(ctx);
             self.show_key_mismatch_alert(ctx);
@@ -149,6 +154,7 @@ impl AbcomApp {
 
                     let mut reaction_clicked: Option<String> = None;
                     let mut reply_quote_clicked = false;
+                    let mut profile_clicked = false;
                     let mut collapse_toggled = false;
                     let expanded = self.expanded_messages.contains(&hash);
 
@@ -198,15 +204,24 @@ impl AbcomApp {
                                 let avatar = author_avatars
                                     .get(&msg.from)
                                     .and_then(|texture| texture.as_ref());
-                                super::avatar::show_avatar(
+                                let avatar_rect = super::avatar::show_avatar(
                                     ui,
                                     avatar,
                                     &row.display_name,
                                     AVATAR_SIZE,
-                                );
+                                )
+                                .rect;
+                                profile_clicked |= ui
+                                    .interact(
+                                        avatar_rect,
+                                        ui.scope_id().with(("auteur", hash)),
+                                        egui::Sense::click(),
+                                    )
+                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                    .clicked();
                                 ui.add_space(AVATAR_GUTTER);
                                 ui.vertical(|ui| {
-                                    render_message_header(
+                                    profile_clicked |= render_message_header(
                                         ui,
                                         &row.display_name,
                                         &row.header_time,
@@ -397,6 +412,9 @@ impl AbcomApp {
                     if let Some(emoji) = reaction_clicked {
                         self.send_reaction(hash, &emoji);
                     }
+                    if profile_clicked {
+                        self.modals.profile_card = Some(msg.from.clone());
+                    }
                     if reply_quote_clicked {
                         if let Some(target) = msg.reply_to {
                             self.scroll_to_message = Some(target);
@@ -460,8 +478,9 @@ impl AbcomApp {
         });
     }
 
-    /// Titre de la conversation, avec « N membres » en sous-titre pour un salon.
-    fn show_conversation_header(&self, ui: &mut egui::Ui) {
+    /// Titre de la conversation, avec « N membres » en sous-titre pour un salon ; renvoie la
+    /// zone de l'en-tête.
+    fn show_conversation_header(&mut self, ui: &mut egui::Ui) -> egui::Rect {
         let selected_conv: Option<String> = self.chat_cache.conversation().map(str::to_string);
 
         // Salon sélectionné : la clé porte l'identifiant, jamais le libellé.
@@ -480,7 +499,7 @@ impl AbcomApp {
                 .clone()
                 .unwrap_or_else(|| self.t(i18n::TOUS_2).to_string()),
         };
-        // Sous-titre « N membres » sous le titre.
+        // Sous-titre « N membres » sous le titre d'un salon.
         let group_subtitle = selected_group.map(|g| {
             let n = g.members.len();
             if n > 1 {
@@ -490,16 +509,30 @@ impl AbcomApp {
             }
         });
 
-        ui.horizontal(|ui| {
+        let private_peer = self.chat_cache.private_peer.clone();
+        let header = ui.horizontal(|ui| {
             ui.add_space(8.0);
             ui.vertical_centered(|ui| {
-                ui.heading(&conversation_title);
+                // Conversation privée : le nom ouvre la fiche du pair.
+                let title = egui::Label::new(egui::RichText::new(&conversation_title).heading());
+                if let Some(peer) = &private_peer {
+                    let clicked = ui
+                        .add(title.sense(egui::Sense::click()))
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .clicked();
+                    if clicked {
+                        self.modals.profile_card = Some(peer.clone());
+                    }
+                } else {
+                    ui.add(title);
+                }
                 if let Some(subtitle) = &group_subtitle {
                     ui.label(egui::RichText::new(subtitle).small().weak());
                 }
             });
         });
         ui.separator();
+        header.response.rect
     }
 
     /// Fenêtre des participants (instantané depuis le cache latéral).
@@ -527,52 +560,64 @@ impl AbcomApp {
                 (None, None) => self.t(i18n::TOUS_2).to_string(),
             };
             let mut open = self.modals.participants_open;
-            egui::Window::new(self.t(i18n::PARTICIPANTS))
-                .open(&mut open)
-                .resizable(false)
-                .collapsible(false)
-                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-                .show(ctx, |ui| {
-                    ui.label(
-                        egui::RichText::new(format!(
-                            "{}: {}",
-                            self.t(i18n::CONVERSATION),
-                            conv_name
-                        ))
-                        .strong(),
-                    );
-                    ui.separator();
-                    if sel_conv.is_none() {
-                        for peer in peers.iter() {
-                            ui.label(&peer.username);
-                        }
-                        if peers.is_empty() {
-                            ui.label(self.t(i18n::AUCUN_PARTICIPANT_CONNECTE));
-                        }
-                    } else if let Some(group) = &group_view {
-                        // Membres du salon : présence, couronne du
-                        // propriétaire, « (vous) » pour soi.
-                        for member in &group.members {
-                            let online = *member == my_name2
-                                || peers.iter().any(|p| p.username == *member && p.online);
-                            let dot = if online { "🟢" } else { "🔴" };
-                            let mut line = format!("{dot} {member}");
-                            if *member == group.owner {
-                                line.push_str(" 👑");
+            // Une longue liste défile au lieu de pousser l'en-tête hors de la fenêtre.
+            let max_list_height = (ctx.content_rect().height() - 140.0).max(80.0);
+            Modal::new(
+                "participants_modal",
+                self.t(i18n::PARTICIPANTS),
+                self.t(i18n::FERMER),
+                300.0,
+            )
+            .show(ctx, &mut open, |ui| {
+                egui::ScrollArea::vertical()
+                    .max_height(max_list_height)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "{}: {}",
+                                self.t(i18n::CONVERSATION),
+                                conv_name
+                            ))
+                            .strong(),
+                        );
+                        ui.separator();
+                        if sel_conv.is_none() {
+                            for peer in peers.iter() {
+                                ui.label(self.user_label(&peer.username));
                             }
-                            if *member == my_name2 {
-                                line.push(' ');
-                                line.push_str(self.t(i18n::VOUS));
+                            if peers.is_empty() {
+                                ui.label(self.t(i18n::AUCUN_PARTICIPANT_CONNECTE));
                             }
-                            ui.label(line);
+                        } else if let Some(group) = &group_view {
+                            // Membres du salon : présence, couronne du
+                            // propriétaire, « (vous) » pour soi.
+                            for member in &group.members {
+                                let online = *member == my_name2
+                                    || peers.iter().any(|p| p.username == *member && p.online);
+                                let dot = if online { "🟢" } else { "🔴" };
+                                let mut line = format!("{dot} {}", self.user_label(member));
+                                if *member == group.owner {
+                                    line.push_str(" 👑");
+                                }
+                                if *member == my_name2 {
+                                    line.push(' ');
+                                    line.push_str(self.t(i18n::VOUS));
+                                }
+                                ui.label(line);
+                            }
+                        } else {
+                            ui.label(format!(
+                                "{} ({})",
+                                self.user_label(&my_name2),
+                                self.t(i18n::VOUS_3)
+                            ));
+                            if let Some(peer) = sel_conv {
+                                ui.label(self.user_label(&peer));
+                            }
                         }
-                    } else {
-                        ui.label(format!("{} ({})", my_name2, self.t(i18n::VOUS_3)));
-                        if let Some(peer) = sel_conv {
-                            ui.label(&peer);
-                        }
-                    }
-                });
+                    });
+            });
             self.modals.participants_open = open;
         }
     }
@@ -591,12 +636,10 @@ impl AbcomApp {
             let mut open = true;
             let mut do_save = false;
             let mut do_clear = false;
-            egui::Window::new(title)
-                .open(&mut open)
-                .resizable(false)
-                .collapsible(false)
-                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-                .show(ctx, |ui| {
+            Modal::new("rename_modal", title, self.t(i18n::FERMER), 320.0).show(
+                ctx,
+                &mut open,
+                |ui| {
                     ui.label(format!("{}: {}", lbl_original, target));
                     ui.add_space(6.0);
                     ui.add(
@@ -609,7 +652,8 @@ impl AbcomApp {
                         do_save = ui.button(save_lbl).clicked();
                         do_clear = ui.button(clear_lbl).clicked();
                     });
-                });
+                },
+            );
 
             if do_save {
                 let trimmed = self.modals.rename_input.trim();
@@ -636,21 +680,22 @@ impl AbcomApp {
             let mut open = true;
             let mut do_delete = false;
             let mut do_cancel = false;
-            egui::Window::new(title)
-                .open(&mut open)
-                .resizable(false)
-                .collapsible(false)
-                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-                .show(ctx, |ui| {
-                    ui.label(&target);
-                    ui.add_space(6.0);
-                    ui.label(warning);
-                    ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        do_delete = ui.button(confirm_lbl).clicked();
-                        do_cancel = ui.button(cancel_lbl).clicked();
-                    });
+            Modal::new(
+                "delete_conversation_modal",
+                title,
+                self.t(i18n::FERMER),
+                360.0,
+            )
+            .show(ctx, &mut open, |ui| {
+                ui.label(&target);
+                ui.add_space(6.0);
+                ui.label(warning);
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    do_delete = ui.button(confirm_lbl).clicked();
+                    do_cancel = ui.button(cancel_lbl).clicked();
                 });
+            });
 
             if do_delete {
                 let was_selected = self.state.lock_safe().selected_conversation.as_deref()
