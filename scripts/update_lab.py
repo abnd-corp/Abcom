@@ -234,7 +234,9 @@ class Lab:
             shutil.copytree(self.server_dir / f"v{version}", folder / f"v{version}",
                             ignore=shutil.ignore_patterns("*.minisig"))
         if system() == "windows" and arch() == "x86_64":
-            shutil.copy2(self.build_installer(binaries[BASE], self.work / "installateur"), folder)
+            # L'installateur garde le nom du fichier : partir de celui du paquet, `abcom.exe`.
+            packaged = self.work / f"paquet-{BASE}" / "abcom.exe"
+            shutil.copy2(self.build_installer(packaged, self.work / "installateur"), folder)
         log(f"exporté dans {folder}")
 
     def run_installer(self, binary):
@@ -246,6 +248,7 @@ class Lab:
         run([setup, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"])
         self.target = self.executable = self.install_dir / "abcom.exe"
         self.installed_by_setup = True
+        assert self.executable.is_file(), f"l'installateur n'a pas posé {self.executable}"
 
     def uninstall(self):
         uninstaller = self.install_dir / "unins000.exe"
@@ -409,7 +412,7 @@ def main():
             succeeded = True
             return 0
         base = installables[BASE]
-        lab.run_installer(binaries[BASE]) if args.installer else lab.install(base)
+        lab.run_installer(base) if args.installer else lab.install(base)
         lab.serve()
         manual(lab) if args.manual else automatic(lab)
         succeeded = True
