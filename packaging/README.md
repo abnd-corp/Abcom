@@ -19,11 +19,11 @@ After an actual release exists, download the matching architecture (`x86_64` or 
 ```sh
 BASE="https://github.com/abnd-corp/Abcom/releases/download/v$VERSION"
 ARCH=$(uname -m)
-curl --fail --location --remote-name "$BASE/Abcom-$VERSION-$ARCH.AppImage"
+curl --fail --location --remote-name "$BASE/Abcom-$ARCH.AppImage"
 curl --fail --location --remote-name "$BASE/SHA256SUMS.txt"
 sha256sum --check --ignore-missing SHA256SUMS.txt
-chmod +x "Abcom-$VERSION-$ARCH.AppImage"
-"./Abcom-$VERSION-$ARCH.AppImage"
+chmod +x "Abcom-$ARCH.AppImage"
+"./Abcom-$ARCH.AppImage"
 ```
 
 AppImage requires no package catalogue or Rust installation. It is a portable executable, not a `.deb`/`.rpm` and not a Docker image. On hosts without FUSE, use `APPIMAGE_EXTRACT_AND_RUN=1 ./Abcom-…AppImage`. The bundled runtime and packaging tools have pinned SHA-256 hashes in `linux/appimage-tools.json`; an upstream moving asset fails verification instead of being silently trusted. Builds use Ubuntu 22.04 as the compatibility baseline. Windowing libraries loaded through `dlopen` are included explicitly. Sound uses the desktop's PulseAudio/compatible PipeWire service; GPU drivers still come from the host. Keep the AppImage at a durable path when enabling autostart.
@@ -57,7 +57,7 @@ Run the installation tests only on disposable CI runners/containers; both script
 
 ## Homebrew on macOS
 
-The Abcom repository also serves as a tap, without another repository or submission to Homebrew/cask. **The cask on `main` installs the most recently promoted release.** The tap supports Apple silicon.
+The Abcom repository also serves as a tap, without another repository or submission to Homebrew/cask. **The cask on `main` installs the most recently promoted release.** The beta 4 recipe uses the universal app for Apple silicon and Intel.
 
 ```sh
 # Once:
@@ -89,7 +89,7 @@ bash scripts/install-homebrew.sh dist/packages/homebrew/Casks/abcom.rb --local-b
 open /Applications/Abcom.app
 ```
 
-`--local-build` only accepts a local `file:///` recipe. After Homebrew verifies the archive hash and installs it, the script verifies the bundle identifier and signature, then removes the download quarantine **only from this application**. It changes no global security setting. Use it only for code you built and trust; it is not a workaround for an unknown downloaded application. The recipe currently targets Apple silicon, matching the macOS release artifact.
+`--local-build` only accepts a local `file:///` recipe. After Homebrew verifies the archive hash and installs it, the script verifies the bundle identifier and signature, then removes the download quarantine **only from this application**. It changes no global security setting. Use it only for code you built and trust; it is not a workaround for an unknown downloaded application. The locally built app runs on the architecture it was compiled for.
 
 ## WinGet on Windows
 

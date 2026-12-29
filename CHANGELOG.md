@@ -7,12 +7,17 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ## [Non publié]
 
+## [1.0.0-beta.4]
+
 ### Ajouté
+- Mise à jour automatique sur les installations compatibles, avec redémarrage depuis l’interface et retour à la version précédente si le premier démarrage échoue. Depuis la bêta 3, installer la bêta 4 manuellement
+- Paquets ARM64 natifs pour Windows et Linux, et bundle universel macOS pour Apple silicon et Intel
 - Paramètres → Notifications : notifications système, aperçu du message, son, pastille de non-lus et clignotement se règlent chacun, avec une notification d'essai. Tout est actif par défaut
 - Pastille du nombre de non-lus sur l'icône de l'application : Dock macOS, surimpression rouge sur la barre des tâches Windows, lanceurs Linux compatibles (KDE Plasma, Ubuntu Dock, Dash to Dock)
 - La fenêtre clignote dans la barre des tâches (rebond dans le Dock sous macOS) à l'arrivée d'un message quand elle est au second plan ou réduite
 
 ### Modifié
+- Les AppImage portent un nom stable `Abcom-<arch>.AppImage` et se mettent à jour au même emplacement
 - Envoi des messages : la combinaison se choisit dans Paramètres → Général (Entrée, Ctrl/Cmd+Entrée ou Maj+Entrée). Entrée envoie désormais par défaut, Maj+Entrée va à la ligne ; la zone de saisie rappelle la combinaison choisie
 - Une seule croix de fermeture pour toutes les fenêtres et les éléments qu'on retire : même dessin, rouge au survol, avec infobulle et nom accessible
 - L'aperçu d'image, les participants, le renommage et la suppression d'un contact deviennent modaux, comme les paramètres : fond assombri, fermeture par la croix, Échap ou un clic sur le fond. Le panneau GIF reste un panneau ancré, sans croix
@@ -36,7 +41,7 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 - Chaque fichier de release est signé avec minisign par une clé réservée à la CI de release ; la publication échoue si le tag n'est pas sur `main` ou si une signature ne se vérifie pas. Base de la mise à jour automatique
 
 ### Maintenance
-- Banc d'essai de la mise à jour automatique (`make update-lab`, feature `update-test`) : N → N+1 puis version cassée → retour arrière, avec le code de production servi en local ; rejoué en CI sous Ubuntu et macOS
+- Banc d'essai de la mise à jour automatique (`make update-lab`, feature `update-test`) : N → N+1 puis version cassée → retour arrière, avec le code de production servi en local ; rejoué en CI sous Ubuntu, macOS et Windows
 
 ## [1.0.0-beta.3] — 2026-11-25
 
