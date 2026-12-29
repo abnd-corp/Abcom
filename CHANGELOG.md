@@ -15,6 +15,9 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 - Le texte tapé dans une fenêtre (création de salon, recherche, renommage, paramètres…) ne s'écrit plus aussi dans la conversation derrière, et la touche d'envoi n'y fait plus partir le brouillon
 - La fenêtre des participants retient elle aussi le clavier et se ferme avec Échap ; la croix de la réponse en cours annonce « Annuler la réponse » au lieu de « Retirer la pièce jointe »
 
+### Sécurité
+- Composants mis à jour pour les avis RustSec : `serde_json` 1.0.157, `snow` 0.10.3 (chiffrement des échanges, même protocole), `curve25519-dalek` 5.1.1, `zbus` 6.9.0 ; les versions retirées de `serde` et `pin-project-lite` sont remplacées
+
 ## [1.0.0-beta.3] — 2026-11-25
 
 Première release publiée sur GitHub : installateur et archive Windows, app macOS et cask Homebrew, AppImage, Flatpak et archive Linux, manifeste WinGet, flake Nix. Binaires non signés, par décision ([ADR 0002](docs/adr/0002-no-code-signing.fr.md)).
