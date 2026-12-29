@@ -519,3 +519,114 @@ fn caret_blink_wakes_once_per_toggle() {
     // Juste avant une bascule : réveil minimal, jamais nul (sinon repaint en boucle).
     assert!(caret_blink_wait(0.4999999) >= 0.01);
 }
+
+/// Zone d'écriture entre deux voisins, avec sa géométrie et le pointeur demandé par egui.
+struct CursorProbe {
+    harness: egui_kittest::Harness<'static, (String, egui::Rect)>,
+}
+
+impl CursorProbe {
+    fn new(text: &str) -> Self {
+        let (alias_to_char, aliases) = emoji_index();
+        let emoji_map = HashMap::new();
+        let textures = crate::ui::EmojiTextures::default();
+        let (mut cursor, mut has_focus, mut scroll, mut anchor) = (0, false, 0.0, None);
+        let mut harness = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(400.0, 320.0))
+            .build_ui_state(
+                move |ui, (input, rect): &mut (String, egui::Rect)| {
+                    let (response, ..) = custom_composer_input(
+                        ui,
+                        input,
+                        &mut cursor,
+                        &mut has_focus,
+                        &mut scroll,
+                        &emoji_map,
+                        &textures,
+                        &alias_to_char,
+                        &aliases,
+                        false,
+                        0,
+                        300.0,
+                        &mut anchor,
+                        "",
+                    );
+                    *rect = response.rect;
+                    ui.add_space(12.0);
+                    let _ = ui.button("Envoyer");
+                },
+                (text.to_string(), egui::Rect::NOTHING),
+            );
+        harness.step();
+        Self { harness }
+    }
+
+    fn rect(&self) -> egui::Rect {
+        self.harness.state().1
+    }
+
+    fn send(&mut self, event: egui::Event) -> egui::CursorIcon {
+        self.harness.event(event);
+        self.harness.step();
+        self.harness.step();
+        self.harness.output().platform_output.cursor_icon
+    }
+
+    fn move_to(&mut self, pos: egui::Pos2) -> egui::CursorIcon {
+        self.send(egui::Event::PointerMoved(pos))
+    }
+
+    fn button(&mut self, pos: egui::Pos2, pressed: bool) -> egui::CursorIcon {
+        self.send(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        })
+    }
+}
+
+#[test]
+fn hovering_the_composer_shows_the_text_cursor() {
+    use egui_kittest::kittest::Queryable as _;
+
+    let mut probe = CursorProbe::new("bonjour");
+    let rect = probe.rect();
+    assert_eq!(probe.move_to(rect.center()), egui::CursorIcon::Text);
+
+    let below = egui::pos2(rect.center().x, rect.bottom() + 100.0);
+    assert_eq!(probe.move_to(below), egui::CursorIcon::Default);
+
+    let button = probe.harness.get_by_label("Envoyer").rect().center();
+    assert_eq!(probe.move_to(button), egui::CursorIcon::Default);
+}
+
+#[test]
+fn the_text_cursor_holds_during_a_mouse_selection() {
+    let mut probe = CursorProbe::new("bonjour à tous");
+    let start = probe.rect().left_center() + egui::vec2(10.0, 0.0);
+    let outside = egui::pos2(start.x + 40.0, probe.rect().bottom() + 100.0);
+
+    probe.move_to(start);
+    probe.button(start, true);
+    assert_eq!(
+        probe.move_to(start + egui::vec2(30.0, 0.0)),
+        egui::CursorIcon::Text
+    );
+    assert_eq!(probe.move_to(outside), egui::CursorIcon::Text);
+    assert_eq!(probe.button(outside, false), egui::CursorIcon::Default);
+}
+
+#[test]
+fn the_composer_scrollbar_keeps_the_arrow() {
+    let mut probe = CursorProbe::new(&"ligne\n".repeat(20));
+    let rect = probe.rect();
+    let track = egui::pos2(rect.right() - 6.0, rect.center().y);
+
+    assert_eq!(probe.move_to(rect.center()), egui::CursorIcon::Text);
+    assert_eq!(probe.move_to(track), egui::CursorIcon::Default);
+
+    // Glisser l'ascenseur au-dessus du texte reste un geste de défilement.
+    probe.button(track, true);
+    assert_eq!(probe.move_to(rect.center()), egui::CursorIcon::Default);
+}
