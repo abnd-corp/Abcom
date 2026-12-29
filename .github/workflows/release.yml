@@ -58,6 +58,12 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref }}
 
+      # Ubuntu 22.04 fournit Python 3.10, antérieur à tomllib.
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        if: runner.os == 'Linux'
+        with:
+          python-version: '3.12'
+
       - name: Vérifier la version du tag
         shell: bash
         env:
