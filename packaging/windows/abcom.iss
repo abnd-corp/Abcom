@@ -45,6 +45,9 @@ RestartApplications=no
 WizardStyle=modern
 LicenseFile=..\..\LICENSE
 
+[Messages]
+ErrorCloseApplications=Setup could not close applications using Abcom. Quit Abcom from its notification-area menu, then click Retry.
+
 [Files]
 ; Raccourcis et démarrage automatique visent abcom.exe, quel que soit le nom du fichier fourni.
 Source: "{#BinaryPath}"; DestDir: "{app}"; DestName: "abcom.exe"; Flags: ignoreversion
