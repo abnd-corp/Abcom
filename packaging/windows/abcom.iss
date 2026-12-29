@@ -46,7 +46,8 @@ WizardStyle=modern
 LicenseFile=..\..\LICENSE
 
 [Files]
-Source: "{#BinaryPath}"; DestDir: "{app}"; Flags: ignoreversion
+; Raccourcis et démarrage automatique visent abcom.exe, quel que soit le nom du fichier fourni.
+Source: "{#BinaryPath}"; DestDir: "{app}"; DestName: "abcom.exe"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Abcom"; Filename: "{app}\abcom.exe"; WorkingDir: "{app}"
