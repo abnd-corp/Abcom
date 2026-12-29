@@ -78,6 +78,14 @@ With tray support, Close and Cmd/Ctrl+W hide the window. On macOS its Dock icon 
 
 First release launch enables login startup if no setting exists; debug builds do not enable it by default. Integration uses a macOS Launch Agent, Windows Run registry key or Linux XDG autostart entry. The entry runs `abcom --minimized`: the application starts directly in the tray, with no window or Dock icon. Without a tray, the window is shown. Only the main instance manages this entry; a secondary instance (`ABCOM_INSTANCE`) never touches it.
 
+## Automatic updates
+
+The main instance of a release checks GitHub releases two minutes after startup, then about every six hours. It downloads the new version, verifies its minisign signature and tries the new binary (`--version`) before installing it **in place, without administrator rights**: the current installation becomes a hidden backup (`.abcom.exe.old`, `.Abcom.app.old`…) and the new one takes its place. Shortcuts, login startup and the Dock stay valid, and the next launch already opens the new version.
+
+“Restart now” (Settings → General → Updates) closes the application: the previous version, kept as the backup, waits for the ports to be released, starts the new one and watches it. If it exits with an error or fails two starts, the previous version and the pre-update database are restored, and that version is skipped until the next one. After ten seconds of running, the update is confirmed and the backup removed.
+
+Flatpak, Nix, an app run from the disk image and a read-only folder show what to do instead of installing. On Windows, the version shown in Settings → Apps and WinGet follows the update; the Homebrew cask declares `auto_updates`.
+
 ## Settings and appearance
 
 Settings contains Profile, General, Appearance, Storage, Credits and License. Each tab scrolls as one area and adapts to the window. The language selector switches the interface between French and English, but its choice is currently session-only.
