@@ -41,6 +41,7 @@ Record prerequisites, actions, expected/observed result, OS, commit and build co
 | 2.7 | Exceed the composer limit | Red counter; sending refused | P2 |
 | 2.8 | Reply to a message | Author/text quote on both peers | P1 |
 | 2.9 | Disconnect Bob during send, then reconnect | Only one visible copy | P0 |
+| 2.11 | Bob types in Everyone, then in a group, then privately; alice switches between conversations | The typing indicator only appears in the conversation bob is typing in | P1 |
 
 ## 3. Delivery and read receipts
 
