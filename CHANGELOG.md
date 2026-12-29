@@ -11,6 +11,8 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 - Paramètres → Notifications : notifications système, aperçu du message, son, pastille de non-lus et clignotement se règlent chacun, avec une notification d'essai. Tout est actif par défaut
 - Pastille du nombre de non-lus sur l'icône de l'application : Dock macOS, surimpression rouge sur la barre des tâches Windows, lanceurs Linux compatibles (KDE Plasma, Ubuntu Dock, Dash to Dock)
 - La fenêtre clignote dans la barre des tâches (rebond dans le Dock sous macOS) à l'arrivée d'un message quand elle est au second plan ou réduite
+- Windows ARM64 natif (archive et installateur), app macOS universelle (DMG et archive pour Apple silicon et Intel), paquets Linux ARM64. Les binaires Linux sont compilés sur Ubuntu 22.04 pour rester compatibles avec les distributions plus anciennes
+- Recherche de mises à jour dans Paramètres → Général, téléchargement vérifié par Minisign et bouton « Redémarrer pour mettre à jour » dans l’en-tête et le menu du tray. Une version qui ne démarre pas est remplacée par la version précédente, avec restauration de la base d’avant la mise à jour
 
 ### Modifié
 - Envoi des messages : la combinaison se choisit dans Paramètres → Général (Entrée, Ctrl/Cmd+Entrée ou Maj+Entrée). Entrée envoie désormais par défaut, Maj+Entrée va à la ligne ; la zone de saisie rappelle la combinaison choisie
@@ -36,7 +38,7 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 - Chaque fichier de release est signé avec minisign par une clé réservée à la CI de release ; la publication échoue si le tag n'est pas sur `main` ou si une signature ne se vérifie pas. Base de la mise à jour automatique
 
 ### Maintenance
-- Banc d'essai de la mise à jour automatique (`make update-lab`, feature `update-test`) : N → N+1 puis version cassée → retour arrière, avec le code de production servi en local ; rejoué en CI sous Ubuntu et macOS
+- Banc d'essai de la mise à jour automatique (`make update-lab`, feature `update-test`) : N → N+1 puis version cassée → retour arrière, avec le code de production servi en local ; rejoué en CI sous Ubuntu, macOS et Windows
 
 ## [1.0.0-beta.3] — 2026-11-25
 
