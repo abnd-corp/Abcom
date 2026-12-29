@@ -23,6 +23,8 @@ jobs:
   build:
     name: Build ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    # Seul cet environnement, réservé aux tags `v*`, détient la clé Klipy de production.
+    environment: release
     strategy:
       fail-fast: false
       matrix:
@@ -78,6 +80,16 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
+      - name: Clé Klipy de production
+        shell: bash
+        env:
+          ABCOM_KLIPY_API_KEY: ${{ secrets.ABCOM_KLIPY_API_KEY }}
+        run: |
+          if [ -z "$ABCOM_KLIPY_API_KEY" ]; then
+            echo "::error::Secret ABCOM_KLIPY_API_KEY absent de l'environnement release : les GIF seraient indisponibles."
+            exit 1
+          fi
+
       - name: Build release
         if: runner.os != 'macOS'
         env:
@@ -122,6 +134,8 @@ jobs:
     uses: ./.github/workflows/linux-packages.yml
     with:
       source-ref: ${{ inputs.tag || github.ref }}
+      environment: release
+    secrets: inherit
     permissions:
       contents: read
 

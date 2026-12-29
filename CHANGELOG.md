@@ -8,8 +8,11 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 ## [Non publié]
 
 ### Ajouté
-- Release pour toutes les architectures : Windows ARM64 natif (archive et installateur), app macOS universelle (Apple silicon et Intel, DMG et archive `abcom-macos-universal`), archive Linux ARM64. Le cask Homebrew n'est plus réservé à Apple silicon et le manifeste WinGet propose x64 et ARM64
+- Release pour toutes les architectures : Windows ARM64 natif (archive et installateur), app macOS universelle (Apple silicon et Intel, DMG et archive `abcom-macos-universal`), archive, AppImage et Flatpak Linux ARM64. Le cask Homebrew n'est plus réservé à Apple silicon et le manifeste WinGet propose x64 et ARM64
 - Binaires Linux compilés sur Ubuntu 22.04 : ils tournent sur des distributions plus anciennes qu'avec l'image `ubuntu-latest`
+
+### Corrigé
+- GIF, mèmes et stickers disponibles dans toutes les releases (Windows, macOS, Linux, AppImage, Flatpak) : la clé Klipy de production est intégrée à la compilation par la CI de release, qui échoue si elle manque. `ABCOM_KLIPY_API_KEY` reste prioritaire à l'exécution
 
 ### Sécurité
 - Composants mis à jour pour les avis RustSec : `serde_json` 1.0.157, `snow` 0.10.3 (chiffrement des échanges, même protocole), `curve25519-dalek` 5.1.1, `zbus` 6.9.0 ; les versions retirées de `serde` et `pin-project-lite` sont remplacées
