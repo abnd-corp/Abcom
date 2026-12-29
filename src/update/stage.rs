@@ -23,7 +23,11 @@ pub(crate) fn clean_other_versions(data_dir: &Path, keep: Option<&Version>) {
         return;
     };
     for entry in entries.flatten() {
-        if keep.is_some_and(|version| entry.file_name() == version.to_string().as_str()) {
+        let name = entry.file_name();
+        let Some(version) = name.to_str().and_then(|name| Version::parse(name).ok()) else {
+            continue;
+        };
+        if keep == Some(&version) {
             continue;
         }
         if let Err(error) = std::fs::remove_dir_all(entry.path()) {
