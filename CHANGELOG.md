@@ -10,13 +10,11 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 ## [1.0.0-beta.4]
 
 ### Ajouté
-- Mise à jour automatique sur les installations compatibles, avec redémarrage depuis l’interface et retour à la version précédente si le premier démarrage échoue. Depuis la bêta 3, installer la bêta 4 manuellement
-- Paquets ARM64 natifs pour Windows et Linux, et bundle universel macOS pour Apple silicon et Intel
 - Paramètres → Notifications : notifications système, aperçu du message, son, pastille de non-lus et clignotement se règlent chacun, avec une notification d'essai. Tout est actif par défaut
 - Pastille du nombre de non-lus sur l'icône de l'application : Dock macOS, surimpression rouge sur la barre des tâches Windows, lanceurs Linux compatibles (KDE Plasma, Ubuntu Dock, Dash to Dock)
 - La fenêtre clignote dans la barre des tâches (rebond dans le Dock sous macOS) à l'arrivée d'un message quand elle est au second plan ou réduite
 - Windows ARM64 natif (archive et installateur), app macOS universelle (DMG et archive pour Apple silicon et Intel), paquets Linux ARM64. Les binaires Linux sont compilés sur Ubuntu 22.04 pour rester compatibles avec les distributions plus anciennes
-- Recherche de mises à jour dans Paramètres → Général, téléchargement vérifié par Minisign et bouton « Redémarrer pour mettre à jour » dans l’en-tête et le menu du tray. Une version qui ne démarre pas est remplacée par la version précédente, avec restauration de la base d’avant la mise à jour
+- Recherche de mises à jour dans Paramètres → Général, téléchargement vérifié par Minisign et bouton « Redémarrer pour mettre à jour » dans l’en-tête et le menu du tray. Une version qui ne démarre pas est remplacée par la version précédente, avec restauration de la base d’avant la mise à jour. Depuis la bêta 3, installer la bêta 4 manuellement
 
 ### Modifié
 - Les AppImage portent un nom stable `Abcom-<arch>.AppImage` et se mettent à jour au même emplacement
