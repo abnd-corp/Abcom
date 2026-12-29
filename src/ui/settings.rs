@@ -266,6 +266,10 @@ impl AbcomApp {
                 });
                 ui.end_row();
 
+                ui.label(egui::RichText::new(self.t(i18n::MAJ_TITRE)).strong());
+                self.render_updates_settings(ui);
+                ui.end_row();
+
                 ui.label(egui::RichText::new(self.t(i18n::DONNEES)).strong());
                 ui.horizontal_wrapped(|ui| {
                     if ui

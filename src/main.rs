@@ -174,6 +174,14 @@ fn main() -> anyhow::Result<()> {
 
 fn run() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // Superviseur de mise à jour, lancé depuis l'ancienne version : ni interface ni réseau.
+    if let [flag, exe, rest @ ..] = args.as_slice() {
+        if flag == abcom::update::apply::SUPERVISE_FLAG {
+            let _log_guard = init_logging();
+            abcom::update::apply::supervise(&config::data_dir(), std::path::Path::new(exe), rest);
+            return Ok(());
+        }
+    }
     let (requested_name, start_minimized) = match parse_cli(&args)? {
         CliRequest::Help => {
             attach_parent_console();
@@ -192,6 +200,14 @@ fn run() -> anyhow::Result<()> {
     // dernières lignes ne sont jamais écrites sur disque.
     let _log_guard = init_logging();
     install_panic_hook();
+    // Avant la base : sauvegarde avant migration, démarrages ratés d'une nouvelle version.
+    let updates_owner = !cfg!(debug_assertions) && config::instance_id() == 0;
+    if updates_owner
+        && abcom::update::apply::on_startup(&config::data_dir(), &args)
+            == abcom::update::apply::Startup::RolledBack
+    {
+        return Ok(());
+    }
 
     let username = requested_name.unwrap_or_else(|| {
         std::env::var("USER")
@@ -289,6 +305,18 @@ fn run() -> anyhow::Result<()> {
         }
     }
 
+    // Mise à jour automatique : instance principale d'un build de release seulement ; une instance
+    // de test ou un `cargo run` ne touche jamais à l'installation.
+    let update = updates_owner.then(|| {
+        let enabled = state.lock_safe().pref_bool(ui::UPDATE_AUTO_PREF, true);
+        let update_ctx = ui_ctx.clone();
+        abcom::update::spawn(rt.handle(), config::data_dir(), enabled, move || {
+            if let Some(ctx) = update_ctx.get() {
+                ctx.request_repaint();
+            }
+        })
+    });
+
     // Pair expiré → sa connexion est libérée : son adresse ne sera plus valide.
     let (peer_gone_tx, mut peer_gone_rx) = mpsc::channel::<String>(64);
     {
@@ -337,6 +365,7 @@ fn run() -> anyhow::Result<()> {
             send_media_tx,
             media_offer_rx,
             trust,
+            update,
         },
         start_minimized,
         tray_host,
