@@ -10,6 +10,7 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 ## [1.0.0-beta.4]
 
 ### Ajouté
+- Nom affiché personnalisable dans Paramètres → Profil. Le nom de session reste visible quand il diffère du nom affiché ; un clic sur le nom ou la photo d’un auteur ouvre sa fiche avec les deux noms
 - Paramètres → Notifications : notifications système, aperçu du message, son, pastille de non-lus et clignotement se règlent chacun, avec une notification d'essai. Tout est actif par défaut
 - Pastille du nombre de non-lus sur l'icône de l'application : Dock macOS, surimpression rouge sur la barre des tâches Windows, lanceurs Linux compatibles (KDE Plasma, Ubuntu Dock, Dash to Dock)
 - La fenêtre clignote dans la barre des tâches (rebond dans le Dock sous macOS) à l'arrivée d'un message quand elle est au second plan ou réduite
@@ -25,8 +26,7 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 ### Corrigé
 - GIF, mèmes et stickers disponibles dans toutes les releases (Windows, macOS, Linux, AppImage, Flatpak) : la clé Klipy de production est intégrée à la compilation par la CI de release, qui échoue si elle manque. `ABCOM_KLIPY_API_KEY` reste prioritaire à l'exécution
 - La zone de saisie ne saute plus quand on ajoute ou retire une ligne : l'image dimensionnée avant la frappe, qui débordait sous la fenêtre, n'est plus affichée
-- Les notifications système portent le nom et l'icône d'Abcom : macOS les attribuait au Finder, Windows à PowerShell
-- Notifications système sous macOS : l'ancienne API (`NSUserNotification`) ne délivrait plus rien sur les macOS récents ; Abcom passe par `UserNotifications`, demande l'autorisation au premier lancement et affiche ses notifications sous son nom. Windows les attribuait à PowerShell
+- Les notifications système portent le nom et l'icône d'Abcom sur macOS et Windows. Sur les macOS récents, elles sont de nouveau délivrées grâce à `UserNotifications`, qui demande l'autorisation au premier lancement
 - Un clic sur une notification système ouvre sa conversation
 - Pastilles de non-lus lisibles quel que soit le zoom ou la taille du texte : pilule à la taille du texte dans la barre latérale, sans chevauchement avec l'épingle, noms longs coupés sur « … » ; disque rouge quatre fois plus grand dans le tray, en couleur sous macOS
 - Une fenêtre ouverte mais derrière une autre application affiche aussi les notifications système ; seules la fenêtre repliée ou réduite le faisaient
