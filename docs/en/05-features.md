@@ -12,12 +12,14 @@ The timeline groups messages by author and day, with local timestamps and stable
 
 Markdown supports bold, italic, strikethrough, inline/fenced code, quotes, lists, GFM tables and HTTP/HTTPS links. Other URL schemes are not clickable.
 
-The embedded emoji picker supports categories, search and `:shortcode:` completion. Emoji-only messages use larger artwork. Hover over a message to react or reply; click a reaction to toggle it. Replies quote the original author and text and let you navigate back to the message. Typing indicators are sent to the relevant peer or group members.
+The embedded emoji picker supports categories, search and `:shortcode:` completion. Emoji-only messages use larger artwork. Hover over a message to react or reply; click a reaction to toggle it. Replies quote the original author and text and let you navigate back to the message. Typing indicators are sent to the relevant peer or group members and only appear in the conversation being typed in.
+
+The send combination is chosen in Settings → General → Sending messages: Enter (default), Cmd+Enter (macOS) / Ctrl+Enter, or Shift+Enter. Other combinations with Enter start a new line. The table shows the default setting.
 
 | Shortcut | Action |
 |---|---|
-| Enter or Shift+Enter | New line |
-| Cmd+Enter (macOS), Ctrl+Enter (other platforms) | Send |
+| Enter | Send (default) |
+| Shift+Enter | New line |
 | Enter with shortcode suggestions open | Insert selected emoji |
 | Tab with suggestions open | Complete with the first suggestion |
 | Up / Down with suggestions open | Select a suggestion |
@@ -68,11 +70,11 @@ The optional Klipy picker has GIF, meme and sticker tabs, a 300 ms search deboun
 
 ## Profile and aliases
 
-Settings → Profile shows the identity fingerprint and room-passphrase status. Choose, replace or remove an avatar. PNG/JPEG imports are normalized to 256 × 256; SVG import requires the optional `avatar-svg` build feature. Avatars are shared with peers. Contact aliases stay local and persist in SQLite.
+Settings → Profile also sets your display name; by default it is your session name (the computer account's name), which remains your identity and never changes. The timeline and conversation header show only the chosen name. Whenever they differ, the session name appears in small, discreet type under the name in the conversation list, and next to it in the participant list and notifications. Clicking an author's picture or name, or the title of a private conversation, opens their card: picture, chosen name, session name, your alias for them and presence. The typing indicator uses chosen names. Taking a colleague's name is therefore not enough to impersonate them, especially as changing a session name is hard, or impossible on a managed computer. The name (1 to 32 characters, single line) is announced to peers on discovery and on every change, and survives restarts; a local alias you give a peer still takes precedence on your side. Settings → Profile shows the identity fingerprint and room-passphrase status. Choose, replace or remove an avatar. PNG/JPEG imports are normalized to 256 × 256; SVG import requires the optional `avatar-svg` build feature. Avatars are shared with peers. Contact aliases stay local and persist in SQLite.
 
 ## Notifications and resident mode
 
-Visible-window messages can produce an internal toast and sound. A hidden or minimized window uses native system notifications. Settings → General controls message previews and login startup. Conversations can be muted; unread badges appear in the sidebar and tray.
+Everything is set in Settings → Notifications; every signal is on by default. In the active window, a message shows an internal toast and plays a sound when it arrives outside the open conversation. When the window is behind another application, minimized or hidden in the tray, Abcom shows a native system notification under its own name, with or without a message preview, and plays its own sound (system notifications stay silent). A background or minimized window also asks for attention: it flashes in the taskbar (Windows, Linux) or bounces in the Dock (macOS). The unread count appears on the application icon: Dock badge (macOS), red overlay on the taskbar button (Windows), compatible launchers (KDE Plasma, Ubuntu Dock, Dash to Dock) and the tray. Right-click a conversation, a room or Everyone to mute it: it no longer sounds, notifies or flashes, and the choice survives restarts. Clicking a system notification brings the window back to its conversation, as Discord or WhatsApp do. “Send a test notification” checks that the system allows Abcom notifications; on macOS, permission is asked at first launch; once denied, macOS never asks again, so the Notifications tab says so and offers a button opening System Settings → Notifications → Abcom and only exists for the packaged app (`Abcom.app`), so `make run2` launches real bundles. Badges stay readable at every scale: in the sidebar, a pill sized to the text, next to the pin (shown when pinned or hovered); in the tray, a red disc about 40% of the icon, with a coloured icon on macOS while unread messages remain (a template icon cannot be red). Settings → General controls login startup.
 
 With tray support, Close and Cmd/Ctrl+W hide the window. On macOS its Dock icon disappears too. Choose Open Abcom or Quit from the tray menu; on Windows, left-click opens the window. Without tray support, closing exits. Linux tray availability depends on the desktop environment. On Linux, outside Flatpak and without a package providing it, the application installs its `abcom.desktop` menu entry and icon under `~/.local/share`: on Wayland, this is how GNOME and KDE show its logo in the title bar and window list.
 
@@ -88,7 +90,7 @@ Flatpak, Nix, an app run from the disk image and a read-only folder show what to
 
 ## Settings and appearance
 
-Settings contains Profile, General, Appearance, Storage, Credits and License. Each tab scrolls as one area and adapts to the window. The language selector switches the interface between French and English, but its choice is currently session-only.
+Settings contains Profile, General, Notifications, Appearance, Storage, Credits and License. Each tab scrolls as one area and adapts to the window. The language selector switches the interface between French and English, but its choice is currently session-only.
 
 Appearance has four sections:
 

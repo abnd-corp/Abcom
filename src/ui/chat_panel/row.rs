@@ -199,6 +199,7 @@ pub(super) fn render_day_divider(ui: &mut egui::Ui, label: &str) {
 /// l'heure d'envoi (format 24 h) et de l'accusé de lecture — coches pour nos
 /// messages en 1-à-1, bouton « … » (liste nominative reçu/lu) en salon/« Tous ».
 #[allow(clippy::too_many_arguments)]
+/// Renvoie vrai au clic sur le nom (fiche de l'auteur).
 pub(super) fn render_message_header(
     ui: &mut egui::Ui,
     display_name: &str,
@@ -208,17 +209,22 @@ pub(super) fn render_message_header(
     receipt_detail: Option<&crate::app::ReceiptDetail>,
     row_hash: u64,
     language: UiLanguage,
-) {
+) -> bool {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
-        ui.label(
+        let name = egui::Label::new(
             egui::RichText::new(display_name)
                 .text_style(crate::ui::theme::msg_style())
                 .color(name_color)
                 .family(egui::FontFamily::Name(
                     crate::ui::theme::MSG_BOLD_FAMILY.into(),
                 )),
-        );
+        )
+        .sense(egui::Sense::click());
+        let name_clicked = ui
+            .add(name)
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .clicked();
         ui.label(
             egui::RichText::new(timestamp)
                 .text_style(crate::ui::theme::msg_small_style())
@@ -229,7 +235,9 @@ pub(super) fn render_message_header(
         } else if let Some(status) = receipt {
             show_receipt(ui, status, language);
         }
-    });
+        name_clicked
+    })
+    .inner
 }
 
 /// Œil peint : un « ... » ne disait pas de quoi il était le détail, et le

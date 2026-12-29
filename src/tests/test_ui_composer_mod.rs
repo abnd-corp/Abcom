@@ -25,7 +25,7 @@ const SHIFT: egui::Modifiers = egui::Modifiers {
 #[test]
 fn enter_with_shortcode_menu_accepts_selection_instead_of_submit() {
     assert_eq!(
-        enter_key_action(true, egui::Modifiers::NONE),
+        enter_key_action(SendShortcut::CommandEnter, true, egui::Modifiers::NONE),
         EnterKeyAction::AcceptShortcode
     );
 }
@@ -33,31 +33,125 @@ fn enter_with_shortcode_menu_accepts_selection_instead_of_submit() {
 #[test]
 fn plain_enter_inserts_newline() {
     assert_eq!(
-        enter_key_action(false, egui::Modifiers::NONE),
+        enter_key_action(SendShortcut::CommandEnter, false, egui::Modifiers::NONE),
         EnterKeyAction::InsertNewline
     );
 }
 
 #[test]
 fn shift_enter_inserts_newline_even_when_shortcode_menu_is_open() {
-    assert_eq!(enter_key_action(true, SHIFT), EnterKeyAction::InsertNewline);
+    assert_eq!(
+        enter_key_action(SendShortcut::CommandEnter, true, SHIFT),
+        EnterKeyAction::InsertNewline
+    );
 }
 
 #[test]
 fn command_or_ctrl_enter_submits_message() {
     assert_eq!(
-        enter_key_action(false, egui::Modifiers::COMMAND),
+        enter_key_action(SendShortcut::CommandEnter, false, egui::Modifiers::COMMAND),
         EnterKeyAction::Submit
     );
     assert_eq!(
-        enter_key_action(false, egui::Modifiers::CTRL),
+        enter_key_action(SendShortcut::CommandEnter, false, egui::Modifiers::CTRL),
         EnterKeyAction::Submit
     );
     // Même menu ouvert : l'envoi explicite garde la priorité.
     assert_eq!(
-        enter_key_action(true, egui::Modifiers::COMMAND),
+        enter_key_action(SendShortcut::CommandEnter, true, egui::Modifiers::COMMAND),
         EnterKeyAction::Submit
     );
+}
+
+#[test]
+fn enter_shortcut_sends_on_enter_and_keeps_shift_enter_for_new_lines() {
+    let enter = SendShortcut::Enter;
+    assert_eq!(
+        enter_key_action(enter, false, egui::Modifiers::NONE),
+        EnterKeyAction::Submit
+    );
+    assert_eq!(
+        enter_key_action(enter, false, egui::Modifiers::COMMAND),
+        EnterKeyAction::Submit
+    );
+    assert_eq!(
+        enter_key_action(enter, false, SHIFT),
+        EnterKeyAction::InsertNewline
+    );
+    // Le menu de shortcodes garde la priorité sur Entrée seule.
+    assert_eq!(
+        enter_key_action(enter, true, egui::Modifiers::NONE),
+        EnterKeyAction::AcceptShortcode
+    );
+}
+
+#[test]
+fn shift_enter_shortcut_sends_only_on_shift_enter() {
+    let shift = SendShortcut::ShiftEnter;
+    assert_eq!(
+        enter_key_action(shift, false, SHIFT),
+        EnterKeyAction::Submit
+    );
+    assert_eq!(enter_key_action(shift, true, SHIFT), EnterKeyAction::Submit);
+    assert_eq!(
+        enter_key_action(shift, false, egui::Modifiers::NONE),
+        EnterKeyAction::InsertNewline
+    );
+    assert_eq!(
+        enter_key_action(shift, false, egui::Modifiers::COMMAND),
+        EnterKeyAction::InsertNewline
+    );
+}
+
+#[test]
+fn send_shortcut_round_trips_through_its_preference_and_defaults_to_enter() {
+    for shortcut in SendShortcut::ALL {
+        assert_eq!(
+            SendShortcut::from_pref(Some(shortcut.pref_value())),
+            shortcut
+        );
+    }
+    assert_eq!(SendShortcut::from_pref(None), SendShortcut::Enter);
+    assert_eq!(
+        SendShortcut::from_pref(Some("inconnu")),
+        SendShortcut::Enter
+    );
+}
+
+#[test]
+fn send_shortcut_labels_follow_the_language_and_the_system_command_key() {
+    use crate::ui::UiLanguage;
+    assert_eq!(SendShortcut::Enter.label(UiLanguage::French), "Entrée");
+    assert_eq!(
+        SendShortcut::ShiftEnter.label(UiLanguage::English),
+        "Shift + Enter"
+    );
+    let command = if cfg!(target_os = "macos") {
+        "Cmd"
+    } else {
+        "Ctrl"
+    };
+    assert_eq!(
+        SendShortcut::CommandEnter.label(UiLanguage::French),
+        format!("{command} + Entrée")
+    );
+}
+
+#[test]
+fn plain_enter_submits_with_the_default_shortcut_in_a_real_frame() {
+    let mut input = "hello".to_string();
+    let mut cursor = input.chars().count();
+
+    let (submitted, _) = run_composer_session(
+        &mut input,
+        &mut cursor,
+        vec![vec![key_event(egui::Key::Enter, egui::Modifiers::NONE)]],
+        false,
+        SendShortcut::Enter,
+    );
+
+    assert!(submitted);
+    assert_eq!(input, "hello");
 }
 
 #[test]
@@ -100,7 +194,7 @@ fn run_composer_frames(
     cursor: &mut usize,
     frames: Vec<Vec<egui::Event>>,
 ) -> bool {
-    run_composer_session(input, cursor, frames, false).0
+    run_composer_session(input, cursor, frames, false, SendShortcut::CommandEnter).0
 }
 
 /// Variante exposant le menu de shortcodes et le défilement final.
@@ -109,6 +203,7 @@ fn run_composer_session(
     cursor: &mut usize,
     frames: Vec<Vec<egui::Event>>,
     shortcode_menu_open: bool,
+    send_shortcut: SendShortcut,
 ) -> (bool, f32) {
     let ctx = egui::Context::default();
     let mut has_focus = true;
@@ -143,6 +238,8 @@ fn run_composer_session(
                     300.0,
                     &mut anchor,
                     "",
+                    send_shortcut,
+                    false,
                 );
                 submitted |= submit;
             });
@@ -447,6 +544,7 @@ fn enter_without_matching_shortcode_falls_back_to_newline() {
             vec![],
         ],
         true,
+        SendShortcut::Enter,
     );
 
     assert!(!submitted);
@@ -467,6 +565,7 @@ fn enter_with_matching_shortcode_still_accepts_it() {
             vec![],
         ],
         true,
+        SendShortcut::Enter,
     );
 
     assert!(!submitted);
@@ -487,6 +586,7 @@ fn creating_a_line_does_not_scroll_the_composer() {
         &mut cursor,
         vec![vec![key_event(egui::Key::Enter, SHIFT)]],
         false,
+        SendShortcut::Enter,
     );
 
     assert_eq!(input, "hello\n");
@@ -518,4 +618,117 @@ fn caret_blink_wakes_once_per_toggle() {
     assert!((caret_blink_wait(10.75) - 0.25).abs() < 1e-6);
     // Juste avant une bascule : réveil minimal, jamais nul (sinon repaint en boucle).
     assert!(caret_blink_wait(0.4999999) >= 0.01);
+}
+
+/// Zone d'écriture entre deux voisins, avec sa géométrie et le pointeur demandé par egui.
+struct CursorProbe {
+    harness: egui_kittest::Harness<'static, (String, egui::Rect)>,
+}
+
+impl CursorProbe {
+    fn new(text: &str) -> Self {
+        let (alias_to_char, aliases) = emoji_index();
+        let emoji_map = HashMap::new();
+        let textures = crate::ui::EmojiTextures::default();
+        let (mut cursor, mut has_focus, mut scroll, mut anchor) = (0, false, 0.0, None);
+        let mut harness = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(400.0, 320.0))
+            .build_ui_state(
+                move |ui, (input, rect): &mut (String, egui::Rect)| {
+                    let (response, ..) = custom_composer_input(
+                        ui,
+                        input,
+                        &mut cursor,
+                        &mut has_focus,
+                        &mut scroll,
+                        &emoji_map,
+                        &textures,
+                        &alias_to_char,
+                        &aliases,
+                        false,
+                        0,
+                        300.0,
+                        &mut anchor,
+                        "",
+                        SendShortcut::default(),
+                        false,
+                    );
+                    *rect = response.rect;
+                    ui.add_space(12.0);
+                    let _ = ui.button("Envoyer");
+                },
+                (text.to_string(), egui::Rect::NOTHING),
+            );
+        harness.step();
+        Self { harness }
+    }
+
+    fn rect(&self) -> egui::Rect {
+        self.harness.state().1
+    }
+
+    fn send(&mut self, event: egui::Event) -> egui::CursorIcon {
+        self.harness.event(event);
+        self.harness.step();
+        self.harness.step();
+        self.harness.output().platform_output.cursor_icon
+    }
+
+    fn move_to(&mut self, pos: egui::Pos2) -> egui::CursorIcon {
+        self.send(egui::Event::PointerMoved(pos))
+    }
+
+    fn button(&mut self, pos: egui::Pos2, pressed: bool) -> egui::CursorIcon {
+        self.send(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        })
+    }
+}
+
+#[test]
+fn hovering_the_composer_shows_the_text_cursor() {
+    use egui_kittest::kittest::Queryable as _;
+
+    let mut probe = CursorProbe::new("bonjour");
+    let rect = probe.rect();
+    assert_eq!(probe.move_to(rect.center()), egui::CursorIcon::Text);
+
+    let below = egui::pos2(rect.center().x, rect.bottom() + 100.0);
+    assert_eq!(probe.move_to(below), egui::CursorIcon::Default);
+
+    let button = probe.harness.get_by_label("Envoyer").rect().center();
+    assert_eq!(probe.move_to(button), egui::CursorIcon::Default);
+}
+
+#[test]
+fn the_text_cursor_holds_during_a_mouse_selection() {
+    let mut probe = CursorProbe::new("bonjour à tous");
+    let start = probe.rect().left_center() + egui::vec2(10.0, 0.0);
+    let outside = egui::pos2(start.x + 40.0, probe.rect().bottom() + 100.0);
+
+    probe.move_to(start);
+    probe.button(start, true);
+    assert_eq!(
+        probe.move_to(start + egui::vec2(30.0, 0.0)),
+        egui::CursorIcon::Text
+    );
+    assert_eq!(probe.move_to(outside), egui::CursorIcon::Text);
+    assert_eq!(probe.button(outside, false), egui::CursorIcon::Default);
+}
+
+#[test]
+fn the_composer_scrollbar_keeps_the_arrow() {
+    let mut probe = CursorProbe::new(&"ligne\n".repeat(20));
+    let rect = probe.rect();
+    let track = egui::pos2(rect.right() - 6.0, rect.center().y);
+
+    assert_eq!(probe.move_to(rect.center()), egui::CursorIcon::Text);
+    assert_eq!(probe.move_to(track), egui::CursorIcon::Default);
+
+    // Glisser l'ascenseur au-dessus du texte reste un geste de défilement.
+    probe.button(track, true);
+    assert_eq!(probe.move_to(rect.center()), egui::CursorIcon::Default);
 }

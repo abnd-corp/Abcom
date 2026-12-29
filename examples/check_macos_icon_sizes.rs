@@ -16,16 +16,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mtm = MainThreadMarker::new().ok_or("a main-thread macOS session is required")?;
     NSApplication::sharedApplication(mtm).finishLaunching();
-    let (normal, badge) = actual_tray::tray_images(true, 36).ok_or("missing template")?;
+    let (normal, _) = actual_tray::tray_images(true, 36).ok_or("missing template")?;
+    // Non-lus : icône colorée (pastille rouge), plus un template.
+    let unread = actual_tray::macos_unread_image(true).ok_or("missing unread image")?;
     let make_icon = |image: &image::RgbaImage| {
         Icon::from_rgba(image.as_raw().clone(), image.width(), image.height())
     };
     let icon = TrayIconBuilder::new()
         .with_icon_templated(make_icon(&normal)?)
         .build()?;
-    for (name, bitmap) in [("normal", &normal), ("unread", &badge), ("read", &normal)] {
-        icon.set_icon_templated(Some(make_icon(bitmap)?))?;
-        actual_tray::configure_macos_image(&icon);
+    for (name, bitmap, template) in [
+        ("normal", &normal, true),
+        ("unread", &unread, false),
+        ("read", &normal, true),
+    ] {
+        if template {
+            icon.set_icon_templated(Some(make_icon(bitmap)?))?;
+        } else {
+            icon.set_icon(Some(make_icon(bitmap)?))?;
+        }
+        actual_tray::configure_macos_image(&icon, template);
         let item = icon.ns_status_item().ok_or("missing status item")?;
         let button = item.button(mtm).ok_or("missing status button")?;
         let image = button.image().ok_or("missing native image")?;
@@ -34,7 +44,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let button_size = button.frame().size;
         assert_eq!((size.width, size.height), (18.0, 18.0));
         assert_eq!((pixels.pixelsWide(), pixels.pixelsHigh()), (36, 36));
-        assert!(image.isTemplate());
+        assert_eq!(image.isTemplate(), template);
         assert_eq!(item.length(), NSSquareStatusItemLength);
         assert_eq!(button_size.width, button_size.height);
         assert!(button_size.width >= size.width);

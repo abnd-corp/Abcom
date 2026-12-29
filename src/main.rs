@@ -372,6 +372,7 @@ fn run() -> anyhow::Result<()> {
             send_media_tx,
             media_offer_rx,
             trust,
+            runtime: Some(rt.handle().clone()),
             update,
         },
         start_minimized,
