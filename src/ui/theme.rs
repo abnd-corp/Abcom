@@ -14,6 +14,9 @@ use super::fonts::FontPlans;
 
 pub(crate) const BORDER_WIDTH: f32 = 1.5;
 
+/// Espacement entre deux éléments, celui d’egui jusqu’à la version 0.37.
+pub(crate) const ITEM_SPACING: eframe::egui::Vec2 = eframe::egui::vec2(8.0, 3.0);
+
 /// Hauteur de ligne du composeur dans le thème classique (curseur et emojis).
 const CLASSIC_COMPOSER_LINE_HEIGHT: f32 = 22.0;
 

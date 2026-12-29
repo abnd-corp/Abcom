@@ -1,3 +1,4 @@
+use super::close_button::{close_button, CloseSize};
 use super::i18n;
 use eframe::egui;
 
@@ -12,26 +13,6 @@ use super::AbcomApp;
 pub(crate) enum GroupConfirmAction {
     Leave,
     Delete,
-}
-
-/// Petite croix peinte pour exclure un membre (glyphe « ✕ » non rendu de
-/// façon fiable par la police, voir `input_bar::chip_remove_button`).
-fn kick_button(ui: &mut egui::Ui) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(20.0, 20.0), egui::Sense::click());
-    if ui.is_rect_visible(rect) {
-        let color = if resp.hovered() {
-            ui.visuals().widgets.hovered.fg_stroke.color
-        } else {
-            ui.visuals().widgets.inactive.fg_stroke.color
-        };
-        let stroke = egui::Stroke::new(1.6, color);
-        let c = rect.center();
-        let d = 5.0;
-        let p = ui.painter();
-        p.line_segment([c + egui::vec2(-d, -d), c + egui::vec2(d, d)], stroke);
-        p.line_segment([c + egui::vec2(d, -d), c + egui::vec2(-d, d)], stroke);
-    }
-    resp
 }
 
 /// Pastille de présence (vert = en ligne, rouge = hors ligne).
@@ -355,7 +336,8 @@ impl AbcomApp {
                                     ui.with_layout(
                                         egui::Layout::right_to_left(egui::Align::Center),
                                         |ui| {
-                                            if kick_button(ui).on_hover_text(lbl_kick).clicked() {
+                                            if close_button(ui, lbl_kick, CloseSize::Item).clicked()
+                                            {
                                                 kick = Some(member.clone());
                                             }
                                         },

@@ -111,3 +111,24 @@ fn receipt_status_ranks_failure_first_then_read_over_delivered() {
     );
     assert!(ReceiptStatus::Read > ReceiptStatus::Delivered);
 }
+
+#[test]
+fn typing_indicator_uses_chosen_names() {
+    let mut s = state();
+    s.apply_profile(&crate::message::ProfileAnnounce {
+        from: "zoe".into(),
+        display_name: "Zoé Martin".into(),
+    });
+    for user in ["zoe", "adam"] {
+        s.set_user_typing(&crate::message::TypingIndicator::new(
+            user.into(),
+            &crate::app::ConversationId::Broadcast,
+        ));
+    }
+    let mut cache = SidebarCache::default();
+    cache.refresh(&s);
+    assert_eq!(
+        cache.typing,
+        vec!["Zoé Martin".to_string(), "adam".to_string()]
+    );
+}
