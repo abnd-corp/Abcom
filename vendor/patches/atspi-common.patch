@@ -1375,26 +1375,30 @@
          panic!("{} has interface name {} and member name {}, but it was not found in the list of members defined in the corresponding interface in the XML: {:?}", std::any::type_name::<$type>(), <$type>::DBUS_INTERFACE, <$type>::DBUS_MEMBER, possible_names);
        };
  		}
-@@ -441,9 +440,7 @@
+@@ -441,10 +440,8 @@
          ev.interface(),
          ev.member(),
        )
 -        .unwrap()
          .sender(":0.0")
 -        .unwrap()
-         .build(&(qt,))
+-        .build(&(qt,))
++        .build(&qt)
          .unwrap();
            <$type>::try_from(&msg).expect("Should be able to use an EventBodyQtOwned for any type whose BusProperties::Body = EventBodyOwned");
-@@ -464,9 +461,7 @@
+     }
+@@ -464,10 +461,8 @@
          ev.interface(),
          ev.member(),
        )
 -        .unwrap()
          .sender(":0.0")
 -        .unwrap()
-         .build(&(qt,))
+-        .build(&(qt,))
++        .build(&qt)
          .unwrap();
          assert_matches!(Event::try_from(&msg), Ok(_));
+      }
 @@ -518,9 +513,7 @@
  				"org.a11y.atspi.technically.valid",
  				"MadeUpMember",
