@@ -175,10 +175,16 @@ fn main() -> anyhow::Result<()> {
 fn run() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     // Superviseur de mise à jour, lancé depuis l'ancienne version : ni interface ni réseau.
-    if let [flag, exe, rest @ ..] = args.as_slice() {
+    if let [flag, parent_pid, exe, rest @ ..] = args.as_slice() {
         if flag == abcom::update::apply::SUPERVISE_FLAG {
+            let parent_pid = parent_pid.parse::<std::num::NonZeroU32>()?;
             let _log_guard = init_logging();
-            abcom::update::apply::supervise(&config::data_dir(), std::path::Path::new(exe), rest);
+            abcom::update::apply::supervise(
+                &config::data_dir(),
+                parent_pid.get(),
+                std::path::Path::new(exe),
+                rest,
+            );
             return Ok(());
         }
     }
@@ -205,6 +211,7 @@ fn run() -> anyhow::Result<()> {
         abcom::update::source::enabled_for(cfg!(debug_assertions), config::instance_id());
     if updates_owner
         && abcom::update::apply::on_startup(&config::data_dir(), &args)
+            .map_err(anyhow::Error::msg)?
             == abcom::update::apply::Startup::RolledBack
     {
         return Ok(());
