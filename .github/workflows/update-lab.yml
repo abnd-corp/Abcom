@@ -66,9 +66,8 @@ jobs:
       - name: Scénario complet (Windows, exécutable portable)
         if: runner.os == 'Windows'
         run: python scripts/update_lab.py
-      # Inno Setup n'est préinstallé que sur l'image x64.
       - name: Scénario complet (Windows, installateur)
-        if: matrix.os == 'windows-latest'
+        if: runner.os == 'Windows'
         run: python scripts/update_lab.py --installer
       # Versions à essayer sur une machine réelle sans chaîne de compilation (laboratoire).
       - name: Export pour le laboratoire (Windows)
