@@ -7,8 +7,19 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ## [Non publié]
 
+### Ajouté
+- Release pour toutes les architectures : Windows ARM64 natif (archive et installateur), app macOS universelle (Apple silicon et Intel, DMG et archive `abcom-macos-universal`), archive Linux ARM64. Le cask Homebrew n'est plus réservé à Apple silicon et le manifeste WinGet propose x64 et ARM64
+- Binaires Linux compilés sur Ubuntu 22.04 : ils tournent sur des distributions plus anciennes qu'avec l'image `ubuntu-latest`
+- Recherche des mises à jour sur les releases GitHub (instance principale d'une release, au démarrage puis toutes les six heures environ) : la version suivante est téléchargée, vérifiée par sa signature minisign et essayée avant d'être déclarée prête. Paramètres → Général → Mises à jour : version, réglage automatique, recherche manuelle et état. Flatpak, Nix et les emplacements non modifiables indiquent la marche à suivre
+- Installation des mises à jour au même emplacement, sans droits administrateur : la version courante devient une copie de secours cachée, la nouvelle s'ouvre au prochain lancement. « Redémarrer maintenant » laisse l'ancienne version superviser la nouvelle ; un échec ou deux démarrages ratés restaurent l'ancienne version et la base d'avant la mise à jour
+- Bouton discret « Redémarrer pour mettre à jour » à droite de l'en-tête de la conversation et dans le menu du tray, seulement quand une version attend ; message une fois la nouvelle version confirmée, ou après un retour arrière
+
 ### Sécurité
 - Composants mis à jour pour les avis RustSec : `serde_json` 1.0.157, `snow` 0.10.3 (chiffrement des échanges, même protocole), `curve25519-dalek` 5.1.1, `zbus` 6.9.0 ; les versions retirées de `serde` et `pin-project-lite` sont remplacées
+- Chaque fichier de release est signé avec minisign par une clé réservée à la CI de release ; la publication échoue si le tag n'est pas sur `main` ou si une signature ne se vérifie pas. Base de la mise à jour automatique
+
+### Maintenance
+- Banc d'essai de la mise à jour automatique (`make update-lab`, feature `update-test`) : N → N+1 puis version cassée → retour arrière, avec vérification de la conservation des messages sous Ubuntu, macOS et Windows
 
 ## [1.0.0-beta.3] — 2026-11-25
 
