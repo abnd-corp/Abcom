@@ -21,8 +21,8 @@ pub const SUPERVISE_FLAG: &str = "--update-supervise";
 const MAX_FAILED_STARTS: u32 = 2;
 /// Après ce délai de fonctionnement, la nouvelle version est considérée saine.
 pub const HEALTHY_AFTER: Duration = Duration::from_secs(10);
-/// Le superviseur attend la libération des ports, puis la santé de la nouvelle version.
-const PORT_WAIT: Duration = Duration::from_secs(30);
+/// Le superviseur attend l'arrêt de l'ancienne version, puis la santé de la nouvelle.
+const SHUTDOWN_WAIT: Duration = Duration::from_secs(30);
 const HEALTH_WAIT: Duration = Duration::from_secs(90);
 
 /// Mise à jour installée mais pas encore démarrée avec succès.
@@ -398,15 +398,17 @@ pub fn restart(data_dir: &Path, args: &[String]) -> Result<(), String> {
 /// Mode superviseur, sans interface ni réseau : attend la fermeture de l'application, lance la
 /// nouvelle version et revient en arrière si elle s'arrête en échec avant d'être saine.
 pub fn supervise(data_dir: &Path, parent_pid: u32, exe: &Path, args: &[String]) {
-    // Le port peut être libéré avant la fermeture du stockage, notamment sous Windows.
+    // Sous Windows, sonder le port depuis la copie de secours déclencherait le pare-feu.
     #[cfg(windows)]
-    if let Err(error) = windows::wait_for_shutdown(parent_pid, PORT_WAIT) {
+    if let Err(error) = windows::wait_for_shutdown(parent_pid, SHUTDOWN_WAIT) {
         tracing::error!(%error, parent_pid, "l'ancienne version ne s'est pas arrêtée");
         return;
     }
     #[cfg(not(windows))]
-    let _ = parent_pid;
-    wait_until_ports_free(PORT_WAIT);
+    {
+        let _ = parent_pid;
+        wait_until_ports_free(SHUTDOWN_WAIT);
+    }
     let mut child = match Command::new(exe).args(args).spawn() {
         Ok(child) => child,
         Err(error) => {
@@ -448,6 +450,7 @@ fn roll_back_and_relaunch(data_dir: &Path, args: &[String]) {
 
 /// L'application libère ses ports en se fermant ; la nouvelle version ne pourrait pas écouter
 /// avant (il n'y a pas d'instance unique).
+#[cfg(not(windows))]
 fn wait_until_ports_free(limit: Duration) {
     let port = crate::config::chat_port();
     let started = Instant::now();
