@@ -83,7 +83,7 @@ For a **build compiled on your own Mac**, prepare and test the cask from the rep
 cargo build --release --locked
 python3 scripts/package_macos.py target/release/abcom dist/Abcom.app
 mkdir -p dist/packages/artifacts
-tar -czf dist/packages/artifacts/abcom-macos-aarch64.tar.gz -C dist Abcom.app
+tar -czf dist/packages/artifacts/abcom-macos-universal.tar.gz -C dist Abcom.app
 python3 scripts/prepare_packages.py --artifacts dist/packages/artifacts
 bash scripts/install-homebrew.sh dist/packages/homebrew/Casks/abcom.rb --local-build
 open /Applications/Abcom.app
@@ -142,6 +142,8 @@ The source includes only the build inputs listed in `packaging/nix/package.nix`,
 Docker's existing three-peer setup remains a Linux/X11 tool. Its build context now includes the build script and examples. It does not test WinGet, Gatekeeper, a macOS menu bar or a real Linux panel. The local installation/build report is in the [audit log](../docs/en/08-history-and-audits.md).
 
 ### Updating the tap for each release
+
+Every release file also has a minisign signature (`.minisig`), verifiable with the repository's public key: `minisign -Vm <file> -p assets/update/release.pub`. It protects automatic updates even if the release itself were modified.
 
 The release workflow computes recipes and `SHA256SUMS.txt` from actual build outputs, then publishes the archives, Flatpak bundle and recipes together. Its `update-tap` job downloads the published macOS binary, generates `Casks/abcom.rb` with the version and hash, and proposes a `feature/homebrew-v…` PR to `dev`. The `dev` → `staging` → `main` flow remains required; the tap changes only after promotion. No binary enters Git and no external catalogue submission runs. Do not modify or replace files in an already published release.
 
