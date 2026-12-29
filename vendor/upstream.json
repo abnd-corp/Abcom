@@ -7,8 +7,8 @@
   "packages": [
     {
       "package": "accesskit_atspi_common",
-      "version": "0.21.1",
-      "registry_archive_sha256": "24f5baf62e34a4a6c30e3d697e4782f821a7337049c44c3b40576a27dfbb580d",
+      "version": "0.21.2",
+      "registry_archive_sha256": "49d8189d4f4ea662799d2ecfc5274643d6c00ae0537f3b117e59cb71674ebb0a",
       "repository": "https://github.com/AccessKit/accesskit",
       "modified_files": [
         "Cargo.toml",
@@ -18,8 +18,8 @@
     },
     {
       "package": "accesskit_unix",
-      "version": "0.24.1",
-      "registry_archive_sha256": "30d5192871228c54f1b0fb4a85cef000e11a3804f25d2165f14afa0daa67f3f6",
+      "version": "0.24.2",
+      "registry_archive_sha256": "f3306042385f495780540ed0689c8caf3b976b13a6caccda93be9b745417060e",
       "repository": "https://github.com/AccessKit/accesskit",
       "modified_files": [
         "Cargo.toml",

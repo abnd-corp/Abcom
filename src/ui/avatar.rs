@@ -61,7 +61,12 @@ pub(crate) fn load_normalized_avatar(path: &Path) -> anyhow::Result<Vec<u8>> {
 /// Rasterise un SVG en image RGBA via resvg/usvg, à sa taille intrinsèque.
 #[cfg(feature = "avatar-svg")]
 fn rasterize_svg(data: &[u8]) -> anyhow::Result<image::DynamicImage> {
-    let tree = resvg::usvg::Tree::from_data(data, &resvg::usvg::Options::default())?;
+    // Résolveurs par défaut : aucune police chargée, comme avant resvg 0.51.
+    let tree = resvg::usvg::Tree::from_data(
+        data,
+        &resvg::usvg::Options::default(),
+        &resvg::usvg::Resolvers::default(),
+    )?;
     let size = tree.size().to_int_size();
     let (width, height) = (size.width().max(1), size.height().max(1));
     let mut pixmap = resvg::tiny_skia::Pixmap::new(width, height)

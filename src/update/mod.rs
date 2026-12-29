@@ -143,6 +143,13 @@ async fn run(
                 }
             },
         }
+        // Tant que ce démarrage n'est pas confirmé, conserver la version et la base de secours.
+        if apply::read_pending(&data_dir)
+            .is_some_and(|pending| pending.version == release::current_version())
+        {
+            next = tokio::time::Instant::now() + apply::HEALTHY_AFTER;
+            continue;
+        }
         reporter.set(UpdateStatus::Checking);
         let job = Job {
             client: client.take().unwrap_or_else(fetch::Client::new),

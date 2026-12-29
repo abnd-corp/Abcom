@@ -98,7 +98,7 @@ static PENDING: Mutex<Vec<(RawEvent, std::time::Instant)>> = Mutex::new(Vec::new
 #[cfg(feature = "tray")]
 pub(crate) fn install_event_handlers(ui_ctx: crate::platform::notify::UiContext) {
     let wake = ui_ctx.clone();
-    MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+    MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |event: MenuEvent| {
         PENDING
             .lock_safe()
             .push((RawEvent::Menu(event.id), std::time::Instant::now()));
@@ -109,7 +109,7 @@ pub(crate) fn install_event_handlers(ui_ctx: crate::platform::notify::UiContext)
             None => tracing::warn!("menu tray : interface pas encore prête, réveil impossible"),
         }
         wake_native_event_loop();
-    }));
+    })));
     TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
         if let TrayIconEvent::Click {
             button: tray_icon::MouseButton::Left,

@@ -20,11 +20,16 @@ fn other_versions_are_cleaned_but_the_kept_one_stays() {
     for version in ["1.0.0-beta.4", "1.0.0-beta.5"] {
         std::fs::create_dir_all(data.join("updates").join(version)).unwrap();
     }
+    let backup = data.join("updates/database-before-update");
+    std::fs::create_dir(&backup).unwrap();
+    let db = backup.join("abcom.db");
+    std::fs::write(&db, "base intacte").unwrap();
     clean_other_versions(&data, Some(&keep));
     assert!(staging_dir(&data, &keep).is_dir());
     assert!(!data.join("updates/1.0.0-beta.4").exists());
     clean_other_versions(&data, None);
     assert!(!staging_dir(&data, &keep).exists());
+    assert_eq!(std::fs::read_to_string(db).unwrap(), "base intacte");
     std::fs::remove_dir_all(&data).unwrap();
 }
 

@@ -24,12 +24,14 @@ import os
 import platform
 import shutil
 import signal
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import zipfile
+from contextlib import closing
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -294,6 +296,31 @@ class Lab:
         path = data_dir() / "updates/failed"
         return path.read_text().split() if path.exists() else []
 
+    def save_message(self, content, message_hash):
+        path = data_dir() / "abcom.db"
+        if not path.is_file():
+            return False
+        with closing(sqlite3.connect(path, timeout=1)) as conn, conn:
+            try:
+                table = conn.execute(
+                    "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='messages'"
+                ).fetchone()
+                if not table:
+                    return False
+                conn.execute(
+                    "INSERT INTO messages (hash, from_user, content, timestamp) VALUES (?, ?, ?, ?)",
+                    (message_hash, "labo", content, "12:00"),
+                )
+            except sqlite3.OperationalError as error:
+                if error.sqlite_errorcode in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                    return False
+                raise
+        return True
+
+    def saved_messages(self):
+        with closing(sqlite3.connect(data_dir() / "abcom.db")) as conn:
+            return {content for (content,) in conn.execute("SELECT content FROM messages")}
+
     def diagnose(self):
         """Ce qu'il faut pour comprendre un échec depuis les journaux de la CI."""
         if system() == "windows":
@@ -345,20 +372,28 @@ def wait_for(what, condition, timeout=TIMEOUT):
 
 
 def automatic(lab):
-    lab.publish(NEXT)
+    before_update = "message avant la mise à jour"
+    before_rollback = "message après la mise à jour"
     lab.launch(automatic=True)
+    wait_for("message d'essai écrit avant la mise à jour", lambda: lab.save_message(before_update, 1))
+    lab.publish(NEXT)
     wait_for(f"{NEXT} installée au même emplacement", lambda: lab.installed_version() == NEXT)
     # Sous Windows, la copie de secours en cours d'exécution ne part qu'au démarrage suivant.
     wait_for("redémarrage supervisé puis mise à jour confirmée",
-             lambda: not lab.pending() and (system() == "windows" or not lab.backup_exists()))
+             lambda: lab.processes[0].poll() is not None and not lab.pending()
+             and lab.installed_version() == NEXT and (system() == "windows" or not lab.backup_exists()))
     wait_for(f"{NEXT} en marche après le redémarrage", lab.running)
+    assert before_update in lab.saved_messages(), "message perdu pendant la mise à jour"
 
+    wait_for("message d'essai écrit avant le retour arrière", lambda: lab.save_message(before_rollback, 2))
     lab.publish(BROKEN)
     wait_for(f"{BROKEN} (cassée) refusée et version {NEXT} restaurée",
              lambda: BROKEN in lab.failed_versions() and lab.installed_version() == NEXT)
     time.sleep(25)
     assert lab.installed_version() == NEXT, f"{BROKEN} réinstallée malgré le retour arrière"
     assert lab.running(), f"{NEXT} n'a pas été relancée après le retour arrière"
+    assert {before_update, before_rollback} <= lab.saved_messages(), "message perdu au retour arrière"
+    log("OK  messages conservés après la mise à jour et le retour arrière")
     log(f"OK  {BROKEN} écartée ensuite, {NEXT} conservée et en marche")
     if lab.installed_by_setup:
         assert windows_display_version() == NEXT, \

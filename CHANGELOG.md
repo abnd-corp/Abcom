@@ -41,7 +41,8 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 - Chaque fichier de release est signé avec minisign par une clé réservée à la CI de release ; la publication échoue si le tag n'est pas sur `main` ou si une signature ne se vérifie pas. Base de la mise à jour automatique
 
 ### Maintenance
-- Banc d'essai de la mise à jour automatique (`make update-lab`, feature `update-test`) : N → N+1 puis version cassée → retour arrière, avec le code de production servi en local ; rejoué en CI sous Ubuntu, macOS et Windows
+- Composants mis à jour : egui/eframe 0.38.1, rusqlite 0.44 (SQLite 3.55.0), walkdir 3, tray-icon 0.28, resvg 0.51, jiff 1.1.1, zip 9.10, Tokio 1.55, AccessKit 0.24.2 et les montées transitives compatibles ; images Rust 1.100 et actions GitHub figées sur empreinte. Protocole réseau inchangé, base lisible par la bêta 3 comme par cette version. egui 0.38 apporte ses corrections de saisie et de défilement ; l'espacement de l'interface est conservé
+- Banc d'essai de la mise à jour automatique (`make update-lab`, feature `update-test`) : N → N+1 puis version cassée → retour arrière, avec vérification de la conservation des messages sous Ubuntu, macOS et Windows
 
 ## [1.0.0-beta.3] — 2026-11-25
 
