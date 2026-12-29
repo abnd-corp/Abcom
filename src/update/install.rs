@@ -49,7 +49,10 @@ impl InstallKind {
         if let Some(explanation) = option_env!("ABCOM_UPDATE_EXPLANATION") {
             return Self::Manual(ManualReason::Packaged(explanation.to_string()));
         }
-        let Ok(exe) = std::env::current_exe().and_then(std::fs::canonicalize) else {
+        let Ok(exe) = std::env::current_exe()
+            .and_then(std::fs::canonicalize)
+            .map(plain_path)
+        else {
             return Self::Manual(ManualReason::Unknown);
         };
         let appimage = std::env::var_os("APPIMAGE").map(PathBuf::from);
@@ -80,6 +83,15 @@ impl InstallKind {
             Self::LinuxBinary { .. } => Some(format!("abcom-linux-{arch}.tar.gz")),
             Self::Manual(_) => None,
         }
+    }
+}
+
+/// `canonicalize` rend sous Windows `\\?\C:\…`. La nouvelle version, relancée par ce chemin, le
+/// recopierait dans le démarrage automatique et l'icône des notifications.
+pub(crate) fn plain_path(path: PathBuf) -> PathBuf {
+    match path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => path,
     }
 }
 
