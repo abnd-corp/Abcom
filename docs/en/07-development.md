@@ -65,7 +65,7 @@ New modules get their own test file. A few historical modules retain inline test
 | `host` (macOS), `windows`, `linux-kde`, `linux-xfce`, `linux-gnome-tray` | present: each instance registers |
 | `linux-gnome` (stock GNOME) | absent: the application reports that the close button will quit instead of hiding it |
 
-Nothing is compiled inside the VMs. The "Binaire e2e" CI job publishes `abcom-linux-aarch64`, `abcom-windows-x86_64.exe` and `abcom-macos-aarch64` for every run, kept for seven days:
+Nothing is compiled inside the VMs. The "Binaire e2e" CI job publishes `abcom-linux-aarch64`, `abcom-windows-x86_64.exe`, `abcom-windows-aarch64.exe` (with their installers) and `abcom-macos-aarch64` for every run, kept for seven days; it also checks that the release's universal macOS binary builds:
 
 ```bash
 gh run download <run-id> -p 'e2e-*' -D e2e-artifacts
@@ -92,7 +92,7 @@ For documentation changes, update both languages and run the link checker. The [
 |---|---|
 | [ci-dev.yml](../../.github/workflows/ci-dev.yml) | Formatting, Clippy, release build, Linux tests, MSRV, minimal build, macOS/Windows checks, coverage and dependency audit |
 | [ci-main.yml](../../.github/workflows/ci-main.yml) | Delivery checks and P2P scenario |
-| [release.yml](../../.github/workflows/release.yml) | Linux x86-64, macOS arm64, Windows x86-64 archives and `SHA256SUMS.txt` on `v*` tags or manual dispatch |
+| [release.yml](../../.github/workflows/release.yml) | Linux x86-64 and ARM64 archives (Ubuntu 22.04 glibc), universal macOS app (Apple silicon and Intel), Windows x86-64 and ARM64 with their installers, and `SHA256SUMS.txt` on `v*` tags or manual dispatch. Builds run in the `release` GitHub environment (`v*` tags and `main` only), which provides the `ABCOM_KLIPY_API_KEY` secret; without it the release fails |
 | [dependencies.yml](../../.github/workflows/dependencies.yml) | Dependency monitoring |
 
 The MSRV comes from `rust-version`, not from whichever toolchain is currently stable. Compilation checks do not certify tray behavior, notifications, native pickers or accessibility on all three platforms.
@@ -106,6 +106,12 @@ cargo deny --locked check advisories
 ```
 
 `Cargo.lock` is versioned. Justify new dependencies, enable only the necessary features, and keep unrelated dependency upgrades separate. The [11 November audit](08-history-and-audits.md) records unresolved RustSec advisories; passing application tests does not make that audit pass.
+
+### Release signatures
+
+The publish job signs every release file with [minisign](https://jedisct1.github.io/minisign/) (`scripts/sign_release.sh`). The trusted comment `abcom <version> <file>` binds each file to its version, so automatic updates reject an old signed artefact served as a new one. The secret key only exists in the `ABCOM_UPDATE_SIGNING_KEY` secret of the `release` GitHub environment, limited to `v*` tags and `main`. Publishing fails if the tag is not on `main`, if the secret is missing or if a signature does not verify with `assets/update/release.pub`.
+
+Key creation happens once, by a maintainer (R18): `scripts/create_update_keys.sh` sends the release key straight into the secret without displaying it, creates a password-protected backup key to keep offline, and writes both public keys to `assets/update/`. The application trusts both: if the release key is lost or compromised, the next release, published with the backup key, can introduce a new key without breaking installations.
 
 The renderer uses eframe/egui **0.37** with **wgpu**. Do not restore eframe's default features and accidentally add its Glow renderer. On macOS the current graph should not link Glow; on other systems wgpu can include its own GLES fallback dependency.
 

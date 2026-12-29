@@ -119,10 +119,12 @@ fn typing_indicator_uses_chosen_names() {
         from: "zoe".into(),
         display_name: "Zoé Martin".into(),
     });
-    s.typing_users
-        .insert("zoe".into(), std::time::SystemTime::now());
-    s.typing_users
-        .insert("adam".into(), std::time::SystemTime::now());
+    for user in ["zoe", "adam"] {
+        s.set_user_typing(&crate::message::TypingIndicator::new(
+            user.into(),
+            &crate::app::ConversationId::Broadcast,
+        ));
+    }
     let mut cache = SidebarCache::default();
     cache.refresh(&s);
     assert_eq!(

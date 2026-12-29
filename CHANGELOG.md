@@ -8,12 +8,22 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 ## [Non publié]
 
 ### Ajouté
+- Release pour toutes les architectures : Windows ARM64 natif (archive et installateur), app macOS universelle (Apple silicon et Intel, DMG et archive `abcom-macos-universal`), archive, AppImage et Flatpak Linux ARM64. Le cask Homebrew n'est plus réservé à Apple silicon et le manifeste WinGet propose x64 et ARM64
+- Binaires Linux compilés sur Ubuntu 22.04 : ils tournent sur des distributions plus anciennes qu'avec l'image `ubuntu-latest`
 - Nom affiché modifiable dans Paramètres → Profil, annoncé aux pairs. Le nom de session, qui reste l'identité, s'affiche en petit dès qu'ils diffèrent (liste des conversations, participants, notifications) : impossible de se faire passer pour un collègue en prenant son nom. Un clic sur la photo ou le nom d'un auteur ouvre sa fiche avec les deux noms ; l'indicateur de frappe utilise le nom choisi
 - Paramètres → Notifications : notifications système, aperçu du message, son, pastille de non-lus et clignotement se règlent chacun, avec une notification d'essai. Tout est actif par défaut
 - Pastille du nombre de non-lus sur l'icône de l'application : Dock macOS, surimpression rouge sur la barre des tâches Windows, lanceurs Linux compatibles (KDE Plasma, Ubuntu Dock, Dash to Dock)
 - La fenêtre clignote dans la barre des tâches (rebond dans le Dock sous macOS) à l'arrivée d'un message quand elle est au second plan ou réduite
 
+### Modifié
+- Envoi des messages : la combinaison se choisit dans Paramètres → Général (Entrée, Ctrl/Cmd+Entrée ou Maj+Entrée). Entrée envoie désormais par défaut, Maj+Entrée va à la ligne ; la zone de saisie rappelle la combinaison choisie
+
 ### Corrigé
+- GIF, mèmes et stickers disponibles dans toutes les releases (Windows, macOS, Linux, AppImage, Flatpak) : la clé Klipy de production est intégrée à la compilation par la CI de release, qui échoue si elle manque. `ABCOM_KLIPY_API_KEY` reste prioritaire à l'exécution
+- La zone de saisie ne saute plus quand on ajoute ou retire une ligne : l'image dimensionnée avant la frappe, qui débordait sous la fenêtre, n'est plus affichée
+- Le texte tapé dans une fenêtre (création de salon, recherche, renommage, paramètres…) ne s'écrit plus aussi dans la conversation derrière, et la touche d'envoi n'y fait plus partir le brouillon
+- « En train d'écrire » ne s'affiche que dans la conversation où la personne écrit : « Tous », un salon ou le privé. Une version antérieure n'indique pas la conversation : son indicateur n'est plus affiché, le reste fonctionne sans changement
+- La zone d'écriture affiche le pointeur de texte (barre en « I ») au survol et pendant une sélection à la souris ; sa barre de défilement garde la flèche
 - Notifications système sous macOS : l'ancienne API (`NSUserNotification`) ne délivrait plus rien sur les macOS récents ; Abcom passe par `UserNotifications`, demande l'autorisation au premier lancement et affiche ses notifications sous son nom. Windows les attribuait à PowerShell
 - Un clic sur une notification système ouvre sa conversation
 - Pastilles de non-lus lisibles quel que soit le zoom ou la taille du texte : pilule à la taille du texte dans la barre latérale, sans chevauchement avec l'épingle, noms longs coupés sur « … » ; disque rouge quatre fois plus grand dans le tray, en couleur sous macOS
@@ -22,6 +32,7 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ### Sécurité
 - Composants mis à jour pour les avis RustSec : `serde_json` 1.0.157, `snow` 0.10.3 (chiffrement des échanges, même protocole), `curve25519-dalek` 5.1.1, `zbus` 6.9.0 ; les versions retirées de `serde` et `pin-project-lite` sont remplacées
+- Chaque fichier de release est signé avec minisign par une clé réservée à la CI de release ; la publication échoue si le tag n'est pas sur `main` ou si une signature ne se vérifie pas. Base de la mise à jour automatique
 
 ## [1.0.0-beta.3] — 2026-11-25
 

@@ -24,15 +24,17 @@ Dans les fils multi-participants (« Tous » et salons), chaque auteur a une cou
 - **Emojis** : picker par catégories, recherche, saisie par `:shortcode:` avec menu de suggestions ; un message composé uniquement d'emojis est affiché en grand. Jeu de 323 emojis embarqué dans le binaire.
 - **Réactions** : barre au survol d'un message ; les réactions des autres s'agrègent sous le message et se togglent au clic.
 - **Réponses** : répondre cite le message d'origine (auteur + extrait), cliquable pour y remonter.
-- **Frappe** : « écrit… » apparaît dans la barre de saisie (rangée des boutons) pendant que l'interlocuteur tape ; en salon, l'indicateur n'est envoyé qu'aux membres.
+- **Frappe** : « écrit… » apparaît dans la barre de saisie (rangée des boutons) pendant que l'interlocuteur tape, seulement dans la conversation où il écrit ; en salon, l'indicateur n'est envoyé qu'aux membres.
 - **Sélection** : le texte du fil se sélectionne au clic-glisser.
 
 ### Raccourcis clavier de la zone de saisie
 
+La combinaison d'envoi se choisit dans Paramètres → Général → Envoi des messages : `Entrée` (par défaut), `Cmd+Entrée` (macOS) / `Ctrl+Entrée`, ou `Maj+Entrée`. Les autres combinaisons avec Entrée vont à la ligne. Le tableau décrit le réglage par défaut.
+
 | Raccourci | Action |
 |---|---|
-| `Entrée` ou `Maj+Entrée` | Nouvelle ligne |
-| `Cmd+Entrée` (macOS) / `Ctrl+Entrée` | Envoyer le message |
+| `Entrée` | Envoyer le message (par défaut) |
+| `Maj+Entrée` | Nouvelle ligne |
 | `Entrée` (menu de shortcodes ouvert) | Insérer l'emoji sélectionné |
 | `Tab` | Compléter le shortcode avec la première suggestion |
 | `↑` / `↓` (menu de shortcodes ouvert) | Naviguer dans les suggestions |
@@ -100,7 +102,7 @@ Création par le `+` de la barre latérale (validation du nom en direct, cases �
 - **Envoi** : fichier ou dossier (compressé en ZIP à la volée, [archive.rs](../src/archive.rs)), vers un pair ou les membres d'un salon. Streaming par tranches de 60 Ko, jusqu'à 2 Gio par transfert.
 - **Acceptation** : au-delà de 50 Mo, le destinataire reçoit une proposition qu'il accepte ou refuse (sans réponse sous 120 s, le transfert est abandonné) ; en deçà, la réception est automatique — le seuil borne ce qu'un pair peut écrire sur le disque sans accord explicite. Progression affichée des deux côtés. Le fichier reçu est rangé par l'application dans son dossier `media/` ; depuis la visionneuse, le bouton « ⬇ Télécharger » en dépose une copie dans le dossier Téléchargements du système.
 - **Images** : vignette dans le fil (360×300 max, ratio préservé), visionneuse plein écran au clic.
-- **GIF, mèmes, stickers** : sélecteur Klipy à trois onglets (recherche avec anti-rebond de 300 ms, scroll infini). Le GIF est transmis **par URL** : chaque pair le charge depuis le CDN Klipy. Nécessite la clé `ABCOM_KLIPY_API_KEY` ; sans elle, le bouton GIF affiche une notification au lieu du sélecteur. Attribution « Powered by KLIPY » dans le pied du sélecteur, crédits détaillés dans Paramètres.
+- **GIF, mèmes, stickers** : sélecteur Klipy à trois onglets (recherche avec anti-rebond de 300 ms, scroll infini). Le GIF est transmis **par URL** : chaque pair le charge depuis le CDN Klipy. Les releases intègrent la clé Klipy ; un build depuis les sources lit `ABCOM_KLIPY_API_KEY`, et sans clé, le bouton GIF affiche une notification au lieu du sélecteur. Attribution « Powered by KLIPY » dans le pied du sélecteur, crédits détaillés dans Paramètres.
 
 ## Nom affiché
 

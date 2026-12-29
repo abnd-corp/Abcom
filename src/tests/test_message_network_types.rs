@@ -76,6 +76,7 @@ fn only_typing_indicators_may_be_dropped() {
 
     let typing = NetworkPacket::Typing(TypingIndicator {
         from: "alice".into(),
+        conversation: None,
     });
     assert!(
         typing.is_droppable(),

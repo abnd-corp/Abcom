@@ -231,6 +231,10 @@ pub(crate) struct ComposerState {
     /// Texte non envoyé par conversation, restauré au changement d'onglet.
     pub(crate) drafts: std::collections::HashMap<Option<String>, String>,
     pub(crate) pending_attachments: Vec<PathBuf>,
+    /// Zone de la barre de saisie à la passe précédente.
+    pub(crate) panel_rect: egui::Rect,
+    /// Combinaison d'envoi, persistée (`send_shortcut`).
+    pub(crate) send_shortcut: composer::SendShortcut,
 }
 
 /// Recherche plein texte dans l'historique (Cmd/Ctrl+F).
@@ -502,6 +506,7 @@ impl AbcomApp {
             purge_includes_images,
             saved_appearance,
             themes_dir,
+            send_shortcut,
         ) = {
             let s = state.lock_safe();
             (
@@ -515,6 +520,7 @@ impl AbcomApp {
                     .parent()
                     .map(|data| data.join("themes"))
                     .unwrap_or_else(|| PathBuf::from("themes")),
+                composer::SendShortcut::from_pref(s.pref_str(composer::SendShortcut::PREF_KEY)),
             )
         };
         let themes = custom_themes::ThemeStore::load(&themes_dir);
@@ -551,6 +557,8 @@ impl AbcomApp {
                 scroll_lines: 0.0,
                 drafts: std::collections::HashMap::new(),
                 pending_attachments: Vec::new(),
+                panel_rect: egui::Rect::NOTHING,
+                send_shortcut,
             },
             show_attachment_menu: false,
             show_emoji_picker: false,
@@ -800,6 +808,23 @@ impl AbcomApp {
                 .set_pref(appearance::Appearance::PREF_KEY, &self.appearance.to_pref());
             self.persisted_appearance = self.appearance.clone();
         }
+    }
+
+    /// Le clavier appartient à une boîte ouverte ou à un autre champ de texte, pas à la zone de saisie.
+    ///
+    /// Les boîtes sont lues dans l'état de l'application autant que dans egui : à leur première
+    /// image, la zone de saisie est rendue avant elles et egui ne les connaît pas encore.
+    pub(crate) fn keyboard_elsewhere(&self, ctx: &egui::Context) -> bool {
+        self.search.open
+            || self.media.viewer.is_some()
+            || self.modals.settings_open
+            || self.modals.group_modal_open
+            || self.modals.group_manage_target.is_some()
+            || self.modals.rename_target.is_some()
+            || self.modals.delete_conversation_target.is_some()
+            || self.modals.key_mismatch.is_some()
+            || ctx.memory(|m| m.top_modal_layer().is_some())
+            || ctx.text_edit_focused()
     }
 
     /// Sauvegarde le texte courant dans les drafts pour la conversation active
@@ -1801,8 +1826,10 @@ pub fn run(
             // Klipy) + décodage GIF/WebP animés pour les vignettes et le fil.
             egui_extras::install_image_loaders(&cc.egui_ctx);
             // Libère la copie CPU des images une fois téléversées en GPU.
-            cc.egui_ctx
-                .options_mut(|options| options.reduce_texture_memory = true);
+            cc.egui_ctx.options_mut(|options| {
+                options.reduce_texture_memory = true;
+                configure_passes(options);
+            });
             #[cfg(target_os = "macos")]
             set_dock_visible(true);
             let mut app = AbcomApp::new(state, identity_fingerprint, psk_active, channels);
@@ -1936,3 +1963,9 @@ mod appearance_e2e_tests;
 #[cfg(test)]
 #[path = "../tests/test_ui_appearance_matrix.rs"]
 mod appearance_matrix_tests;
+
+/// Une ligne ajoutée au composeur demande deux passes de plus : la sienne, puis celle de la
+/// barre de saisie qui l'entoure. Avec les deux d'egui par défaut, la dernière était affichée.
+pub(crate) fn configure_passes(options: &mut egui::Options) {
+    options.max_passes = std::num::NonZeroUsize::new(3).expect("non nul");
+}
