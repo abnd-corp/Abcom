@@ -56,6 +56,7 @@ Priorités : **P0** bloque une livraison, **P1** défaut visible, **P2** confort
 | 2.7 | Plafond de saisie | Dépasser la limite | Compteur rouge, envoi refusé | P2 |
 | 2.8 | Réponse | Répondre à un message | Citation affichée des deux côtés | P1 |
 | 2.9 | Doublon | Couper le réseau de bob à l'envoi, le rétablir | Le message n'apparaît qu'**une** fois chez bob | P0 |
+| 2.10 | Saisie dans une fenêtre | Commencer un brouillon, créer un salon et taper son nom, puis Entrée ; même essai avec la recherche et le renommage | Rien ne s'écrit ni ne part dans la conversation derrière ; la frappe reprend dans le brouillon à la fermeture | P0 |
 
 # 3. Accusés de réception et de lecture
 

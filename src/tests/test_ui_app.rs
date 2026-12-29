@@ -369,6 +369,195 @@ fn enter_on_the_focused_send_button_goes_to_the_line_instead_of_sending() {
     );
 }
 
+/// Application partagée avec sa fenêtre kittest : l'arbre complet, dans l'ordre de `render_app`.
+fn shared_window(
+    app: AbcomApp,
+) -> (
+    std::rc::Rc<std::cell::RefCell<AbcomApp>>,
+    egui_kittest::Harness<'static>,
+) {
+    let app = std::rc::Rc::new(std::cell::RefCell::new(app));
+    let shared = app.clone();
+    let ready = std::cell::Cell::new(false);
+    let mut harness = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(900.0, 700.0))
+        .build_ui(move |root| {
+            let app = &mut *shared.borrow_mut();
+            let ctx = root.ctx().clone();
+            if !ready.get() {
+                crate::ui::appearance::apply(
+                    &ctx,
+                    crate::ui::themes::BuiltinTheme::Classic,
+                    &Default::default(),
+                );
+                ready.set(true);
+                return;
+            }
+            {
+                let s = app.state.lock().unwrap();
+                app.sidebar_cache.refresh(&s);
+                app.chat_cache.refresh(
+                    &s,
+                    app.ui_language,
+                    &app.emoji.map,
+                    true,
+                    &crate::ui::theme::ResolvedTheme::classic(),
+                );
+            }
+            app.show_sidebar_panel(root);
+            let (_, gif) = app.show_input_bar(root);
+            app.show_gif_picker_window(&ctx, gif);
+            app.render_group_modal(&ctx);
+            app.render_group_manage_modal(&ctx);
+            app.show_central_panel(root);
+            app.render_settings(&ctx);
+            app.show_search(&ctx);
+        });
+    for _ in 0..3 {
+        harness.step();
+    }
+    (app, harness)
+}
+
+/// Conversation privée ouverte, brouillon commencé, zone de saisie active.
+fn app_with_active_draft() -> (AbcomApp, mpsc::Receiver<crate::message::NetworkSendRequest>) {
+    let mut app = test_app();
+    let (send_tx, send_rx) = mpsc::channel(16);
+    app.net.send_tx = send_tx;
+    {
+        let mut s = app.state.lock().unwrap();
+        s.add_peer("alice".into(), "127.0.0.1:9000".parse().unwrap());
+        s.selected_conversation = Some("alice".into());
+    }
+    app.composer.text = "brouillon".to_string();
+    app.composer.cursor_char = app.composer.text.chars().count();
+    app.composer.has_focus = true;
+    app.last_typing_broadcast = std::time::Instant::now() - std::time::Duration::from_secs(10);
+    (app, send_rx)
+}
+
+/// Régression #153 : le nom d'un salon s'écrivait aussi dans la conversation derrière,
+/// et la touche d'envoi pouvait faire partir le brouillon.
+#[test]
+fn typing_a_group_name_never_reaches_the_conversation_behind() {
+    use egui_kittest::kittest::Queryable as _;
+
+    let (app, mut send_rx) = app_with_active_draft();
+    let (app, mut harness) = shared_window(app);
+    app.borrow_mut().modals.group_modal_open = true;
+    harness.step();
+    harness.step();
+
+    harness
+        .get_by_role(egui::accesskit::Role::TextInput)
+        .click();
+    harness.step();
+    harness.step();
+    harness.event(egui::Event::Text("equipe".into()));
+    harness.step();
+    harness.event(egui::Event::Paste("-1".into()));
+    harness.step();
+    harness.key_press(egui::Key::Backspace);
+    harness.step();
+    assert_eq!(app.borrow().modals.group_name_input, "equipe-");
+    assert_eq!(app.borrow().composer.text, "brouillon");
+
+    for modifiers in [
+        egui::Modifiers::NONE,
+        egui::Modifiers::SHIFT,
+        egui::Modifiers::COMMAND,
+        egui::Modifiers::CTRL,
+    ] {
+        app.borrow_mut().modals.group_modal_open = true;
+        harness.step();
+        harness.key_press_modifiers(modifiers, egui::Key::Enter);
+        harness.step();
+    }
+    assert!(
+        send_rx.try_recv().is_err(),
+        "ni message ni indicateur de frappe ne doit partir"
+    );
+    let drafts = app.borrow().composer.drafts.clone();
+    let alice = Some("alice".to_string());
+    let draft = drafts
+        .get(&alice)
+        .cloned()
+        .unwrap_or_else(|| app.borrow().composer.text.clone());
+    assert_eq!(draft, "brouillon", "le brouillon doit rester intact");
+}
+
+/// Même règle pour chaque boîte ouverte, même sans champ actif ; la frappe reprend à la fermeture.
+#[test]
+fn an_open_dialog_keeps_the_keyboard_and_closing_it_gives_it_back() {
+    type Toggle = fn(&mut AbcomApp, bool);
+    let dialogs: [(&str, Toggle); 5] = [
+        ("salon", |app, on| app.modals.group_modal_open = on),
+        ("paramètres", |app, on| app.modals.settings_open = on),
+        ("recherche", |app, on| app.search.open = on),
+        ("renommage", |app, on| {
+            app.modals.rename_target = on.then(|| "alice".to_string())
+        }),
+        ("suppression", |app, on| {
+            app.modals.delete_conversation_target = on.then(|| "alice".to_string())
+        }),
+    ];
+    for (name, toggle) in dialogs {
+        let (app, mut send_rx) = app_with_active_draft();
+        let (app, mut harness) = shared_window(app);
+        toggle(&mut app.borrow_mut(), true);
+        // Dès la première image : la boîte n'a pas encore été dessinée.
+        harness.event(egui::Event::Text("x".into()));
+        harness.step();
+        harness.event(egui::Event::Text("y".into()));
+        harness.step();
+        harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Enter);
+        harness.step();
+        assert_eq!(app.borrow().composer.text, "brouillon", "boîte {name}");
+        assert!(send_rx.try_recv().is_err(), "boîte {name}");
+
+        toggle(&mut app.borrow_mut(), false);
+        harness.step();
+        harness.step();
+        harness.event(egui::Event::Text("!".into()));
+        harness.step();
+        assert_eq!(app.borrow().composer.text, "brouillon!", "boîte {name}");
+    }
+}
+
+/// Le panneau GIF laisse la conversation utilisable : seul son champ, s'il est actif, prend le clavier.
+#[test]
+fn a_focused_text_field_outside_a_dialog_keeps_the_keyboard() {
+    let (mut app, mut send_rx) = app_with_active_draft();
+    let texts = std::rc::Rc::new(std::cell::RefCell::new((String::new(), String::new())));
+    let seen = texts.clone();
+    let field = egui::Id::unique("champ-hors-boite");
+    let mut harness = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(700.0, 340.0))
+        .build_ui(move |root| {
+            let mut seen = seen.borrow_mut();
+            let _ = app.show_input_bar(root);
+            root.add(
+                egui::TextEdit::singleline(&mut seen.0)
+                    .id(field)
+                    .hint_text("champ"),
+            );
+            seen.1 = app.composer.text.clone();
+        });
+    harness.step();
+    harness.ctx.memory_mut(|m| m.request_focus(field));
+    harness.step();
+    harness.event(egui::Event::Text("chat".into()));
+    harness.step();
+    assert_eq!(*texts.borrow(), ("chat".into(), "brouillon".into()));
+    assert!(send_rx.try_recv().is_err());
+
+    harness.ctx.memory_mut(|m| m.surrender_focus(field));
+    harness.step();
+    harness.event(egui::Event::Text("!".into()));
+    harness.step();
+    assert_eq!(*texts.borrow(), ("chat".into(), "brouillon!".into()));
+}
+
 /// En mode Maj+Entrée, Ctrl/Cmd+Entrée va à la ligne : le repli clavier ne doit pas envoyer.
 #[test]
 fn command_enter_does_not_send_when_shift_enter_is_the_send_shortcut() {
