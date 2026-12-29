@@ -228,6 +228,8 @@ pub(crate) struct ComposerState {
     pub(crate) pending_attachments: Vec<PathBuf>,
     /// Zone de la barre de saisie à la passe précédente.
     pub(crate) panel_rect: egui::Rect,
+    /// Combinaison d'envoi, persistée (`send_shortcut`).
+    pub(crate) send_shortcut: composer::SendShortcut,
 }
 
 /// Recherche plein texte dans l'historique (Cmd/Ctrl+F).
@@ -477,6 +479,7 @@ impl AbcomApp {
             purge_includes_images,
             saved_appearance,
             themes_dir,
+            send_shortcut,
         ) = {
             let s = state.lock_safe();
             (
@@ -489,6 +492,7 @@ impl AbcomApp {
                     .parent()
                     .map(|data| data.join("themes"))
                     .unwrap_or_else(|| PathBuf::from("themes")),
+                composer::SendShortcut::from_pref(s.pref_str(composer::SendShortcut::PREF_KEY)),
             )
         };
         let themes = custom_themes::ThemeStore::load(&themes_dir);
@@ -526,6 +530,7 @@ impl AbcomApp {
                 drafts: std::collections::HashMap::new(),
                 pending_attachments: Vec::new(),
                 panel_rect: egui::Rect::NOTHING,
+                send_shortcut,
             },
             show_attachment_menu: false,
             show_emoji_picker: false,
