@@ -58,6 +58,22 @@ fn linux_replaces_the_appimage_file_rather_than_its_mount_point() {
 }
 
 #[test]
+fn windows_verbatim_prefix_is_removed_from_drive_paths_only() {
+    let plain = |text: &str| plain_path(PathBuf::from(text));
+    assert_eq!(
+        plain(r"\\?\C:\Users\u\Programs\Abcom\abcom.exe"),
+        PathBuf::from(r"C:\Users\u\Programs\Abcom\abcom.exe")
+    );
+    for unchanged in [
+        r"\\?\UNC\serveur\partage\abcom.exe",
+        r"C:\Abcom\abcom.exe",
+        "/home/u/.local/bin/abcom",
+    ] {
+        assert_eq!(plain(unchanged), PathBuf::from(unchanged));
+    }
+}
+
+#[test]
 fn artifact_names_match_the_release_files() {
     let arch = host_arch();
     let cases = [
