@@ -20,15 +20,19 @@ struct Export {
 fn main() -> Result<(), Box<dyn Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let pack = root.join("assets/branding");
-    let mut options = usvg::Options {
+    let options = usvg::Options {
         resources_dir: Some(pack.clone()),
         ..Default::default()
     };
+    let mut fonts = usvg::fontdb::Database::new();
     for name in ["Inter-Regular.ttf", "Inter-SemiBold.ttf", "Inter-Bold.ttf"] {
-        options
-            .fontdb_mut()
-            .load_font_file(root.join("assets/fonts").join(name))?;
+        fonts.load_font_file(root.join("assets/fonts").join(name))?;
     }
+    let fonts = usvg::FontdbResolver::new(move || fonts);
+    let resolvers = usvg::Resolvers {
+        font: &fonts,
+        ..Default::default()
+    };
     let exports: Vec<Export> = serde_json::from_slice(&std::fs::read(pack.join("exports.json"))?)?;
     let sources: BTreeSet<_> = exports
         .iter()
@@ -36,7 +40,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .collect();
     for path in sources {
         let data = std::fs::read_to_string(&path)?;
-        let tree = usvg::Tree::from_data(data.as_bytes(), &options)?;
+        let tree = usvg::Tree::from_data(data.as_bytes(), &options, &resolvers)?;
         if data.contains("<text") {
             // Outlined lettering keeps the distributed SVG independent of installed fonts.
             let outlined = tree.to_string(&usvg::WriteOptions::default());
@@ -48,7 +52,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
     for export in exports {
-        let tree = usvg::Tree::from_data(&std::fs::read(pack.join(&export.source))?, &options)?;
+        let tree = usvg::Tree::from_data(
+            &std::fs::read(pack.join(&export.source))?,
+            &options,
+            &resolvers,
+        )?;
         let scale = (export.width as f32 / tree.size().width())
             .min(export.height as f32 / tree.size().height());
         let x = (export.width as f32 - tree.size().width() * scale) / 2.0;

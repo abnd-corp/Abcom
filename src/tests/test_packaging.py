@@ -29,6 +29,7 @@ class RecipeTests(unittest.TestCase):
             self.assertIn("InstallerType: inno", manifest)
             self.assertNotIn("Application Support", cask)
             self.assertNotIn("zap", cask)
+            self.assertIn("auto_updates true", cask)
             # Binaire universel : plus de restriction à Apple silicon.
             self.assertNotIn("depends_on arch", cask)
 

@@ -57,6 +57,9 @@ def generate(artifacts, output, base_url, version, tap_output=None):
   desc "Encrypted peer-to-peer LAN messenger"
   homepage "https://github.com/abnd-corp/Abcom"
 
+  # L'application se met à jour elle-même : `brew upgrade` ne la remplace pas en concurrence.
+  auto_updates true
+
   app "Abcom.app"
 
   uninstall launchctl: "Abcom",

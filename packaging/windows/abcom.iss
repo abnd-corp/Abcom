@@ -52,11 +52,19 @@ ErrorCloseApplications=Setup could not close applications using Abcom. Quit Abco
 ; Raccourcis et démarrage automatique visent abcom.exe, quel que soit le nom du fichier fourni.
 Source: "{#BinaryPath}"; DestDir: "{app}"; DestName: "abcom.exe"; Flags: ignoreversion
 
+[UninstallDelete]
+; Leftovers of an in-place update (backup, incoming or refused version).
+Type: files; Name: "{app}\.abcom.exe.old"
+Type: files; Name: "{app}\.abcom.exe.new"
+Type: files; Name: "{app}\.abcom.exe.failed"
+
 [Icons]
-Name: "{autoprograms}\Abcom"; Filename: "{app}\abcom.exe"; WorkingDir: "{app}"
+Name: "{autoprograms}\Abcom"; Filename: "{app}\abcom.exe"; WorkingDir: "{app}"; AppUserModelID: "corp.abnd.abcom"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "Abcom"; Flags: uninsdeletevalue
+; Nom et icône des notifications, écrits par l'application au démarrage : retirés à la désinstallation.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\corp.abnd.abcom"; Flags: uninsdeletekey
 
 [Run]
 Filename: "{app}\abcom.exe"; Description: "Launch Abcom"; Flags: nowait postinstall skipifsilent

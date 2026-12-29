@@ -486,6 +486,7 @@ pub fn custom_composer_input(
     selection_anchor: &mut Option<usize>,
     placeholder: &str,
     send_shortcut: SendShortcut,
+    keyboard_elsewhere: bool,
 ) -> (egui::Response, bool, bool, Option<String>) {
     let line_height = super::theme::text(ui).composer_line_height;
     let base_content_width = (width.max(120.0) - 12.0).max(20.0);
@@ -578,7 +579,9 @@ pub fn custom_composer_input(
         }
     }
 
-    let has_focus = *input_has_focus || response.has_focus();
+    // Ce composant lit les événements bruts : ni le fond d'une boîte modale ni le focus
+    // d'un autre champ ne les arrêtent, c'est à l'appelant de dire où va le clavier.
+    let has_focus = !keyboard_elsewhere && (*input_has_focus || response.has_focus());
     let mut changed = false;
     let mut submit = false;
     // Collage dépassant le plafond : renvoyé intact à l'appelant (qui le
@@ -933,6 +936,7 @@ pub fn custom_composer_input(
         egui::StrokeKind::Outside,
     );
 
+    let mut on_scrollbar = false;
     if input.is_empty() {
         ui.painter().text(
             content_rect.left_center(),
@@ -1036,6 +1040,7 @@ pub fn custom_composer_input(
 
             let scroll_id = response.id.with("scrollbar");
             let scroll_resp = ui.interact(track, scroll_id, egui::Sense::click_and_drag());
+            on_scrollbar = scroll_resp.hovered();
             if (scroll_resp.clicked() || scroll_resp.dragged()) && max_scroll > 0.0 {
                 if let Some(pos) = scroll_resp.interact_pointer_pos() {
                     let rel = ((pos.y - track.top()) / track.height()).clamp(0.0, 1.0);
@@ -1070,6 +1075,11 @@ pub fn custom_composer_input(
                 );
             }
         }
+    }
+
+    // Une sélection garde la barre en I hors de la zone ; l'ascenseur garde la flèche.
+    if response.dragged() || (response.hovered() && !on_scrollbar) {
+        ui.set_cursor_icon(egui::CursorIcon::Text);
     }
 
     (response, submit, changed, overflow_paste)

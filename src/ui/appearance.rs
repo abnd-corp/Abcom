@@ -376,6 +376,8 @@ fn remember_font_choice(ctx: &egui::Context, key: String) {
 fn apply_text_styles(ctx: &egui::Context, resolved: &ResolvedTheme) {
     let t = &resolved.text;
     ctx.all_styles_mut(|style| {
+        // egui 0.38 est passé de 3 à 4 points entre deux éléments : la mise en page reste la nôtre.
+        style.spacing.item_spacing = theme::ITEM_SPACING;
         for (text_style, size) in [
             (egui::TextStyle::Small, t.small),
             (egui::TextStyle::Body, t.body),
@@ -421,7 +423,7 @@ fn apply_visuals(ctx: &egui::Context, resolved: &ResolvedTheme) {
             v.extreme_bg_color = p.input_bg;
             if resolved.styled_widgets {
                 v.faint_bg_color = p.block_stripe;
-                v.code_bg_color = p.block_bg;
+                v.code.bg_color = p.block_bg;
                 v.hyperlink_color = p.link;
                 v.error_fg_color = p.danger;
                 v.selection.bg_fill = p.accent.gamma_multiply(0.45);

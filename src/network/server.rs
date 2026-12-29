@@ -176,7 +176,7 @@ async fn dispatch_packet(
                 .await;
         }
         NetworkPacket::Typing(indicator) => {
-            let _ = tx.send(AppEvent::UserTyping(indicator.from)).await;
+            let _ = tx.send(AppEvent::UserTyping(indicator)).await;
         }
         NetworkPacket::ReadReceipt(r) => {
             let _ = tx.send(AppEvent::ReadReceiptReceived(r)).await;
@@ -189,6 +189,9 @@ async fn dispatch_packet(
         }
         NetworkPacket::Reaction(event) => {
             let _ = tx.send(AppEvent::ReactionReceived(event)).await;
+        }
+        NetworkPacket::Profile(announce) => {
+            let _ = tx.send(AppEvent::ProfileReceived(announce)).await;
         }
     }
 }
@@ -203,11 +206,19 @@ fn packet_matches_peer(packet: &NetworkPacket, peer: &str, local_username: &str)
                     .is_none_or(|to| to == local_username || to.starts_with('#'))
         }
         NetworkPacket::Group(_) => true,
-        NetworkPacket::Typing(indicator) => indicator.from == peer,
+        NetworkPacket::Typing(indicator) => {
+            indicator.from == peer
+                && indicator
+                    .conversation
+                    .as_deref()
+                    .is_none_or(|to| to == local_username || to.starts_with('#'))
+        }
         NetworkPacket::ReadReceipt(receipt) => receipt.from == peer && receipt.to == local_username,
         NetworkPacket::Ack(ack) => ack.from == peer && ack.to == local_username,
         NetworkPacket::Avatar(announce) => announce.from == peer,
         NetworkPacket::Reaction(event) => event.user == peer,
+        // Seul le pair authentifié peut annoncer son propre nom affiché.
+        NetworkPacket::Profile(announce) => announce.from == peer,
     }
 }
 
