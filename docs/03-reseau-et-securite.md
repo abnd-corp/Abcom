@@ -66,7 +66,7 @@ Tous les échanges de chat sont des `NetworkPacket` (enum JSON taggé, [message/
 |---|---|
 | `Chat` | Message (fil public, privé ou salon — distingués par le champ `to_user`) |
 | `Group` | Événement de groupe : création, ajout/retrait de membre, renommage, suppression |
-| `Typing` | Indicateur de frappe |
+| `Typing` | Indicateur de frappe et conversation visée (`#` pour « Tous », `#<id>` pour un salon, sinon le destinataire) ; sans conversation (bêta 3 et antérieures), il est ignoré |
 | `Ack` | Accusé de livraison d'un message privé |
 | `ReadReceipt` | Accusé de lecture d'un message privé |
 | `Reaction` | Ajout ou retrait d'une réaction emoji |
