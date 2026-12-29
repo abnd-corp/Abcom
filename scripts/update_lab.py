@@ -289,6 +289,18 @@ class Lab:
         path = data_dir() / "updates/failed"
         return path.read_text().split() if path.exists() else []
 
+    def diagnose(self):
+        """Ce qu'il faut pour comprendre un échec depuis les journaux de la CI."""
+        if system() == "windows":
+            log("processus abcom en cours :")
+            print(powershell("Get-CimInstance Win32_Process -Filter \"Name like '%abcom%'\" | "
+                             "ForEach-Object { '{0} {1}' -f $_.ExecutablePath, $_.CommandLine }"))
+        log(f"attendu : {self.executable} (version {self.installed_version()})")
+        for path in [self.work / "application.log", *sorted((data_dir() / "logs").glob("*"))]:
+            if path.is_file():
+                log(f"--- fin de {path.name}")
+                print("\n".join(path.read_text(errors="replace").splitlines()[-40:]))
+
     def stop(self):
         # Les versions relancées par le superviseur ne sont pas nos fils : on les retrouve
         # par leur chemin, propre au banc d'essai.
@@ -309,6 +321,12 @@ class Lab:
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+
+def use_utf8_output():
+    """La console de la CI Windows n'est pas en UTF-8 : sans cela, les accents sont perdus."""
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
 
 
 def wait_for(what, condition, timeout=TIMEOUT):
@@ -364,6 +382,7 @@ def main():
     parser.add_argument("--export", type=Path, help="exporter les versions au lieu de les essayer")
     parser.add_argument("--installer", action="store_true",
                         help="Windows : installer N avec l'installateur Inno Setup")
+    use_utf8_output()
     args = parser.parse_args()
     if args.installer and (system() != "windows" or args.install_dir):
         sys.exit("--installer ne vaut que sous Windows, sans --install-dir.")
@@ -372,7 +391,9 @@ def main():
     if data_dir().exists():
         shutil.rmtree(data_dir())
 
-    work = Path(tempfile.mkdtemp(prefix="abcom-banc-maj-"))
+    # Chemin complet : le dossier temporaire de Windows est donné en noms courts (RUNNER~1), et
+    # l'application relancée annonce le nom long.
+    work = Path(tempfile.mkdtemp(prefix="abcom-banc-maj-")).resolve()
     install_dir = args.install_dir.expanduser().resolve() if args.install_dir else None
     if install_dir and install_dir.exists():
         sys.exit(f"{install_dir} existe déjà : choisir un dossier neuf.")
@@ -395,6 +416,7 @@ def main():
         return 0
     except AssertionError as error:
         log(str(error))
+        lab.diagnose()
         log(f"conservés pour analyse : {work} (application.log) et {data_dir() / 'logs'}")
         return 1
     finally:
