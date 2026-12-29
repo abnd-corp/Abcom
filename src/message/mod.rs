@@ -4,6 +4,7 @@ pub mod events;
 pub mod group;
 pub mod media;
 pub mod network_types;
+pub mod profile;
 pub mod reaction;
 pub mod receipts;
 
@@ -13,6 +14,7 @@ pub use events::*;
 pub use group::*;
 pub use media::*;
 pub use network_types::*;
+pub use profile::*;
 pub use reaction::*;
 pub use receipts::*;
 
@@ -32,6 +34,7 @@ pub enum NetworkPacket {
     Ack(MessageAck),
     Avatar(AvatarAnnounce),
     Reaction(ReactionEvent),
+    Profile(ProfileAnnounce),
 }
 
 /// Commande sortante unique pour les paquets courts. Le streaming média garde
@@ -89,6 +92,9 @@ network_request_from!(AvatarRequest, |request: AvatarRequest| {
 });
 network_request_from!(ReactionRequest, |request: ReactionRequest| {
     NetworkPacket::Reaction(request.event)
+});
+network_request_from!(ProfileRequest, |request: ProfileRequest| {
+    NetworkPacket::Profile(request.announce)
 });
 
 #[cfg(test)]

@@ -47,11 +47,12 @@ The separate media connection uses Noise too. Files stream in chunks of 60 KB; U
 |---|---|
 | `Chat` | Public, private or group message |
 | `Group` | Create, membership change, rename or delete |
-| `Typing` | Typing state |
+| `Typing` | Typing state and target conversation (`#` for everyone, `#<id>` for a group, otherwise the recipient); ignored without a conversation (beta 3 and earlier) |
 | `Ack` | Private-message delivery confirmation |
 | `ReadReceipt` | Private-message read confirmation |
 | `Reaction` | Add or remove an emoji reaction |
 | `Avatar` | Sender's avatar announcement |
+| `Profile` | Display name chosen by the sender (empty: their session name); rejected unless sent by the authenticated peer. Older versions ignore it without closing the connection |
 
 Protocol version **3** uses immutable group IDs in message hashes. Incompatible peers are rejected at `Hello`; upgrade all communicating instances together.
 

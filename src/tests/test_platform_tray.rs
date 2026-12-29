@@ -120,3 +120,32 @@ fn ksni_creates_menu_and_updates_badge_without_gtk() {
     tray.set_unread(false);
     assert!(!tray.badge_shown);
 }
+
+#[cfg(feature = "tray")]
+#[test]
+fn unread_badges_are_red_and_large_enough_to_see() {
+    let red = |image: &image::RgbaImage| {
+        image
+            .pixels()
+            .filter(|p| p.0 == [BADGE_RED[0], BADGE_RED[1], BADGE_RED[2], 255])
+            .count()
+    };
+    // Barre des menus macOS : logo de la couleur du texte de la barre, pastille rouge.
+    for dark in [true, false] {
+        let image = macos_unread_image(dark).unwrap();
+        assert_eq!(image.dimensions(), (36, 36));
+        let ink = if dark { 255 } else { 0 };
+        assert!(image
+            .pixels()
+            .any(|p| p[3] == 255 && p.0[..3] == [ink, ink, ink]));
+        // Disque d'environ 15 px de diamètre sur 36 (42 % de la largeur), contre 4 px avant.
+        assert!(red(&image) > 36 * 36 / 10, "pastille macOS trop petite");
+    }
+    for size in [16, 32, 64] {
+        let (_, badge) = tray_images(false, size).unwrap();
+        assert!(
+            red(&badge) * 10 > (size * size) as usize,
+            "pastille à {size} px"
+        );
+    }
+}

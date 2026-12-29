@@ -10,6 +10,7 @@ mod groups;
 pub mod media;
 mod messages;
 mod peers;
+mod profile;
 mod reactions;
 mod receipts;
 pub mod storage;
@@ -29,7 +30,8 @@ pub struct AppState {
     pub messages: Vec<ChatMessage>,
     pub groups: Vec<Group>,
     pub selected_conversation: Option<String>,
-    pub typing_users: HashMap<String, SystemTime>,
+    /// Qui écrit, et où : une personne n'écrit que dans une conversation à la fois.
+    pub typing_users: HashMap<String, (ConversationId, SystemTime)>,
     /// Dernier message entrant marqué lu, par conversation.
     pub read_marks: HashMap<String, u64>,
     pub read_receipts: HashMap<u64, HashSet<String>>,
@@ -44,6 +46,10 @@ pub struct AppState {
     pub my_avatar: Option<Vec<u8>>,
     /// Avatars des pairs, indexés par nom d'utilisateur.
     pub peer_avatars: HashMap<String, Vec<u8>>,
+    /// Nom affiché choisi, s'il diffère du nom de session.
+    pub my_display_name: Option<String>,
+    /// Noms affichés annoncés par les pairs, indexés par nom de session.
+    pub peer_display_names: HashMap<String, String>,
     /// Réactions emoji par message, indexées par `AppState::message_hash`.
     pub reactions: HashMap<u64, Vec<ReactionEntry>>,
     /// Préférences persistées (notifications, autostart…), miroir de la
@@ -95,6 +101,7 @@ impl AppState {
     ) -> Self {
         let base = crate::config::data_dir();
         let history_cap = loaded.messages.len().max(storage::INITIAL_WINDOW as usize);
+        let (my_display_name, peer_display_names) = profile::load_display_names(&loaded.kv);
 
         let mut state = Self {
             my_username: username,
@@ -113,6 +120,8 @@ impl AppState {
             peer_records: loaded.peer_records,
             my_avatar: None,
             peer_avatars: loaded.peer_avatars,
+            my_display_name,
+            peer_display_names,
             reactions: loaded.reactions,
             kv: loaded.kv,
             content_generation: 0,
@@ -154,6 +163,8 @@ impl AppState {
             peer_records: Vec::new(),
             my_avatar: None,
             peer_avatars: HashMap::new(),
+            my_display_name: None,
+            peer_display_names: HashMap::new(),
             reactions: HashMap::new(),
             kv: HashMap::new(),
             content_generation: 0,
