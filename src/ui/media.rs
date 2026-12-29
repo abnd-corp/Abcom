@@ -120,7 +120,7 @@ const VIEWER_MIN_WIDTH: f32 = 280.0;
 /// Largeur d'affichage qui respecte les bornes `max_w`/`max_h` tout en gardant
 /// le ratio de la texture (on ne contraint que la largeur, egui gère le reste).
 fn fitted_width(texture: &egui::TextureHandle, max_w: f32, max_h: f32) -> f32 {
-    let size = texture.size_vec2();
+    let size = texture.resolution_vec2();
     if size.y <= 0.0 {
         return max_w;
     }
@@ -230,7 +230,7 @@ pub(crate) fn render_media_block(
             let width = fitted_width(texture, THUMB_MAX_WIDTH, THUMB_MAX_HEIGHT);
             let image = egui::Image::new(egui::load::SizedTexture::new(
                 texture.id(),
-                texture.size_vec2(),
+                texture.resolution_vec2(),
             ))
             .max_width(width)
             .maintain_aspect_ratio(true)
@@ -436,7 +436,7 @@ pub(crate) fn render_reply_thumb(
     if !ui.is_rect_visible(rect) {
         return;
     }
-    let (uv_min, uv_max) = center_crop_uv(texture.size_vec2(), size, size);
+    let (uv_min, uv_max) = center_crop_uv(texture.resolution_vec2(), size, size);
     ui.painter().image(
         texture.id(),
         rect,
@@ -625,7 +625,7 @@ impl AbcomApp {
                         ui.add(
                             egui::Image::new(egui::load::SizedTexture::new(
                                 texture.id(),
-                                texture.size_vec2(),
+                                texture.resolution_vec2(),
                             ))
                             .max_width(image_width)
                             .maintain_aspect_ratio(true)
