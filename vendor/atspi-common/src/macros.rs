@@ -441,7 +441,7 @@ macro_rules! zbus_message_qtspi_test_case {
         ev.member(),
       )
         .sender(":0.0")
-        .build(&(qt,))
+        .build(&qt)
         .unwrap();
           <$type>::try_from(&msg).expect("Should be able to use an EventBodyQtOwned for any type whose BusProperties::Body = EventBodyOwned");
     }
@@ -462,7 +462,7 @@ macro_rules! zbus_message_qtspi_test_case {
         ev.member(),
       )
         .sender(":0.0")
-        .build(&(qt,))
+        .build(&qt)
         .unwrap();
         assert_matches!(Event::try_from(&msg), Ok(_));
      }
