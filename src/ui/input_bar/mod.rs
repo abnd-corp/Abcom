@@ -90,11 +90,12 @@ impl AbcomApp {
         let mut gif_button_clicked = false;
         let mut picker_action: Option<AttachmentMenuAction> = None;
         let typing_list = self.sidebar_cache.typing.clone();
+        let keyboard_elsewhere = self.keyboard_elsewhere(ctx);
         let add_files_label = self.t(i18n::AJOUTER_DES_FICHIERS);
         let add_folder_label = self.t(i18n::AJOUTER_UN_DOSSIER);
 
         // Le fil défile jusqu’au contour du composeur, sans bandeau au-dessus.
-        egui::Panel::bottom("input_panel")
+        let panel = egui::Panel::bottom("input_panel")
             .resizable(false)
             .show_separator_line(false)
             .frame(
@@ -320,7 +321,10 @@ impl AbcomApp {
 
                             let available_w = ui.available_width();
 
-                            let placeholder = self.t(i18n::ECRIRE_UN_MESSAGE);
+                            let send_shortcut = self.composer.send_shortcut;
+                            let placeholder = self
+                                .t(i18n::ECRIRE_UN_MESSAGE_MODELE)
+                                .replace("{raccourci}", &send_shortcut.label(self.ui_language));
                             let (resp, mut pressed_enter, changed, overflow_paste) =
                                 composer::custom_composer_input(
                                     ui,
@@ -336,7 +340,9 @@ impl AbcomApp {
                                     self.emoji.shortcode_selected,
                                     available_w,
                                     &mut self.composer.selection_anchor,
-                                    placeholder,
+                                    &placeholder,
+                                    send_shortcut,
+                                    keyboard_elsewhere,
                                 );
 
                             // Collage au-delà du plafond : le texte devient une
@@ -380,22 +386,18 @@ impl AbcomApp {
                                             false,
                                             paint_send_icon,
                                         );
-                                        // Entrée insère une ligne dans le
-                                        // composeur : un bouton qui a le focus
-                                        // ne doit pas la détourner en envoi.
                                         // egui active un bouton focalisé sur
-                                        // Entrée comme sur Espace ; il suffit
-                                        // qu'un clic ait laissé le focus sur
-                                        // celui-ci — après une pièce jointe,
-                                        // par exemple — pour que la touche
-                                        // envoie au lieu d'aller à la ligne.
-                                        // Espace garde son rôle d'activation,
-                                        // et Cmd/Ctrl+Entrée reste l'envoi.
-                                        let plain_enter = ui.input(|i| {
+                                        // Entrée comme sur Espace : il suffit
+                                        // qu'un clic (pièce jointe…) y ait
+                                        // laissé le focus. Une combinaison qui
+                                        // va à la ligne ne doit pas envoyer ;
+                                        // Espace garde son rôle d'activation.
+                                        let newline_enter = ui.input(|i| {
                                             i.key_pressed(egui::Key::Enter)
-                                                && !(i.modifiers.command || i.modifiers.ctrl)
+                                                && (keyboard_elsewhere
+                                                    || !send_shortcut.sends(i.modifiers))
                                         });
-                                        if send_btn.clicked() && !plain_enter {
+                                        if send_btn.clicked() && !newline_enter {
                                             pressed_enter = true;
                                         }
 
@@ -569,7 +571,8 @@ impl AbcomApp {
                             }
 
                             // Consumir las flechas solo si el menú de shortcodes está abierto
-                            if self.composer.has_focus && menu_open_now {
+                            let composing = self.composer.has_focus && !keyboard_elsewhere;
+                            if composing && menu_open_now {
                                 if ctx.input_mut(|i| {
                                     i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown)
                                 }) && !shortcode_list.is_empty()
@@ -587,7 +590,7 @@ impl AbcomApp {
                                 }
                             }
 
-                            if self.composer.has_focus && !shortcode_list.is_empty() {
+                            if composing && !shortcode_list.is_empty() {
                                 super::emoji_picker::show_shortcode_popup(
                                     ctx,
                                     ui,
@@ -624,27 +627,30 @@ impl AbcomApp {
                             // Indicateur de frappe
                             if changed && self.last_typing_broadcast.elapsed().as_millis() > 1500 {
                                 self.last_typing_broadcast = std::time::Instant::now();
-                                let (my_name, targets) = {
+                                let (indicator, targets) = {
                                     let s = self.state.lock_safe();
-                                    (s.my_username.clone(), s.selected_transfer_targets())
+                                    let indicator = TypingIndicator::new(
+                                        s.my_username.clone(),
+                                        &s.selected_conversation_id(),
+                                    );
+                                    (indicator, s.selected_transfer_targets())
                                 };
                                 for target in targets {
                                     self.net.try_send_best_effort(TypingRequest {
                                         to_peer: target.username,
                                         to_addr: target.addr,
-                                        indicator: TypingIndicator {
-                                            from: my_name.clone(),
-                                        },
+                                        indicator: indicator.clone(),
                                     });
                                 }
                             }
 
-                            // L'envoi clavier passe par Cmd+Entrée (macOS) ou
-                            // Ctrl+Entrée ; Entrée seule insère une nouvelle
-                            // ligne dans le composeur.
+                            // Repli quand la zone n'a pas le focus : Cmd/Ctrl+Entrée, sauf si le
+                            // réglage en fait un retour à la ligne.
                             let pressed_enter_fallback = ui.input(|i| {
-                                i.key_pressed(egui::Key::Enter)
+                                !keyboard_elsewhere
+                                    && i.key_pressed(egui::Key::Enter)
                                     && (i.modifiers.command || i.modifiers.ctrl)
+                                    && send_shortcut.sends(i.modifiers)
                             });
 
                             if should_send_message(
@@ -661,6 +667,13 @@ impl AbcomApp {
                         });
                     });
             });
+        // Le panneau reprend la hauteur de la passe précédente : si son contenu en a changé
+        // (ligne ajoutée ou retirée), cette passe est refaite plutôt qu'affichée débordante.
+        let previous = self.composer.panel_rect;
+        self.composer.panel_rect = panel.response.rect;
+        if (panel.response.rect.height() - previous.height()).abs() > 0.5 {
+            ctx.request_discard("hauteur de la barre de saisie");
+        }
 
         // Defer the file/folder picker to the next frame so it runs before egui
         // rendering, avoiding an AppKit run-loop conflict on macOS.

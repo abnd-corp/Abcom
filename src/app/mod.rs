@@ -29,7 +29,8 @@ pub struct AppState {
     pub messages: Vec<ChatMessage>,
     pub groups: Vec<Group>,
     pub selected_conversation: Option<String>,
-    pub typing_users: HashMap<String, SystemTime>,
+    /// Qui écrit, et où : une personne n'écrit que dans une conversation à la fois.
+    pub typing_users: HashMap<String, (ConversationId, SystemTime)>,
     /// Dernier message entrant marqué lu, par conversation.
     pub read_marks: HashMap<String, u64>,
     pub read_receipts: HashMap<u64, HashSet<String>>,

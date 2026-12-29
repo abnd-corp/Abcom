@@ -5,7 +5,7 @@ use super::chat::ChatMessage;
 use super::group::GroupEvent;
 use super::media::{MediaProgress, MediaStreamHeader};
 use super::reaction::ReactionEvent;
-use super::receipts::{MessageAck, ReadReceipt};
+use super::receipts::{MessageAck, ReadReceipt, TypingIndicator};
 
 /// Événements réseau envoyés vers l'UI
 #[derive(Clone, Debug)]
@@ -18,7 +18,7 @@ pub enum AppEvent {
     PeerDisconnected {
         username: String,
     },
-    UserTyping(String),
+    UserTyping(TypingIndicator),
     GroupEventReceived {
         peer: String,
         event: GroupEvent,
