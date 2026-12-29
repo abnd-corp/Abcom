@@ -33,6 +33,11 @@ echo ""
 PIDS=()
 
 if [[ "$(uname)" == "Darwin" ]]; then
+    # Un vrai bundle : macOS ne délivre les notifications qu'à une app identifiée (Abcom.app).
+    APP="$(pwd)/target/run-multi/Abcom.app"
+    rm -rf "$APP"
+    python3 scripts/package_macos.py "$BIN" "$APP" > /dev/null
+    BIN="$APP/Contents/MacOS/abcom"
     for i in $(seq 1 "$N"); do
         name="${NAMES[$((i-1))]:-user$i}"
         osascript -e "tell application \"Terminal\" to do script \"ABCOM_KLIPY_API_KEY='$KLIPY_KEY' ABCOM_INSTANCE=$i '$BIN' '$name'\"" > /dev/null
