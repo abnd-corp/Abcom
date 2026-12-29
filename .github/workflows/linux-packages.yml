@@ -28,8 +28,16 @@ permissions:
 
 jobs:
   packages:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            arch: x86_64
+          - os: ubuntu-22.04-arm
+            arch: aarch64
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -46,13 +54,16 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: linux-formats-rust195-${{ hashFiles('Cargo.lock') }}
+          key: linux-formats-rust195-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
       - name: Construire les fichiers sans publication
         run: |
           cargo build --release --locked
           python3 scripts/package_appimage.py target/release/abcom
           bash scripts/package_flatpak.sh target/release/abcom
-          python3 scripts/write_checksums.py dist/linux
+      # La release calcule ses empreintes après avoir regroupé les deux architectures.
+      - name: Empreintes des paquets de test
+        if: inputs.source-ref == ''
+        run: python3 scripts/write_checksums.py dist/linux
       - name: Vérifier les métadonnées
         run: |
           desktop-file-validate packaging/linux/corp.abnd.abcom.desktop
@@ -65,5 +76,5 @@ jobs:
         run: dbus-run-session -- xvfb-run -a bash scripts/test_linux_flatpak.sh dist/linux/*.flatpak
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: paquets-linux-non-publies
+          name: paquets-linux-non-publies-${{ matrix.arch }}
           path: dist/linux/*
