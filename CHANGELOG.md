@@ -7,6 +7,43 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ## [Non publié]
 
+## [1.0.0-beta.4]
+
+### Ajouté
+- Nom affiché personnalisable dans Paramètres → Profil. Le nom de session reste visible quand il diffère du nom affiché ; un clic sur le nom ou la photo d’un auteur ouvre sa fiche avec les deux noms
+- Paramètres → Notifications : notifications système, aperçu du message, son, pastille de non-lus et clignotement se règlent chacun, avec une notification d'essai. Tout est actif par défaut
+- Pastille du nombre de non-lus sur l'icône de l'application : Dock macOS, surimpression rouge sur la barre des tâches Windows, lanceurs Linux compatibles (KDE Plasma, Ubuntu Dock, Dash to Dock)
+- La fenêtre clignote dans la barre des tâches (rebond dans le Dock sous macOS) à l'arrivée d'un message quand elle est au second plan ou réduite
+- Windows ARM64 natif (archive et installateur), app macOS universelle (DMG et archive pour Apple silicon et Intel), paquets Linux ARM64. Les binaires Linux sont compilés sur Ubuntu 22.04 pour rester compatibles avec les distributions plus anciennes
+- Recherche de mises à jour dans Paramètres → Général, téléchargement vérifié par Minisign et bouton « Redémarrer pour mettre à jour » dans l’en-tête et le menu du tray. Une version qui ne démarre pas est remplacée par la version précédente, avec restauration de la base d’avant la mise à jour. Depuis la bêta 3, installer la bêta 4 manuellement
+
+### Modifié
+- Les AppImage portent un nom stable `Abcom-<arch>.AppImage` et se mettent à jour au même emplacement
+- Envoi des messages : la combinaison se choisit dans Paramètres → Général (Entrée, Ctrl/Cmd+Entrée ou Maj+Entrée). Entrée envoie désormais par défaut, Maj+Entrée va à la ligne ; la zone de saisie rappelle la combinaison choisie
+- Une seule croix de fermeture pour toutes les fenêtres et les éléments qu'on retire : même dessin, rouge au survol, avec infobulle et nom accessible
+- L'aperçu d'image, les participants, le renommage et la suppression d'un contact deviennent modaux, comme les paramètres : fond assombri, fermeture par la croix, Échap ou un clic sur le fond. Le panneau GIF reste un panneau ancré, sans croix
+
+### Corrigé
+- GIF, mèmes et stickers disponibles dans toutes les releases (Windows, macOS, Linux, AppImage, Flatpak) : la clé Klipy de production est intégrée à la compilation par la CI de release, qui échoue si elle manque. `ABCOM_KLIPY_API_KEY` reste prioritaire à l'exécution
+- La zone de saisie ne saute plus quand on ajoute ou retire une ligne : l'image dimensionnée avant la frappe, qui débordait sous la fenêtre, n'est plus affichée
+- Les notifications système portent le nom et l'icône d'Abcom sur macOS et Windows. Sur les macOS récents, elles sont de nouveau délivrées grâce à `UserNotifications`, qui demande l'autorisation au premier lancement
+- Un clic sur une notification système ouvre sa conversation
+- Pastilles de non-lus lisibles quel que soit le zoom ou la taille du texte : pilule à la taille du texte dans la barre latérale, sans chevauchement avec l'épingle, noms longs coupés sur « … » ; disque rouge quatre fois plus grand dans le tray, en couleur sous macOS
+- Une fenêtre ouverte mais derrière une autre application affiche aussi les notifications système ; seules la fenêtre repliée ou réduite le faisaient
+- Les sourdines et l'activation du son sont conservées au redémarrage
+- Le texte tapé dans une fenêtre (création de salon, recherche, renommage, paramètres…) ne s'écrit plus aussi dans la conversation derrière, et la touche d'envoi n'y fait plus partir le brouillon
+- « En train d'écrire » ne s'affiche que dans la conversation où la personne écrit : « Tous », un salon ou le privé. Une version antérieure n'indique pas la conversation : son indicateur n'est plus affiché, le reste fonctionne sans changement
+- La zone d'écriture affiche le pointeur de texte (barre en « I ») au survol et pendant une sélection à la souris ; sa barre de défilement garde la flèche
+- La fenêtre des participants retient elle aussi le clavier et se ferme avec Échap ; la croix de la réponse en cours annonce « Annuler la réponse » au lieu de « Retirer la pièce jointe »
+
+### Sécurité
+- Composants mis à jour pour les avis RustSec : `serde_json` 1.0.157, `snow` 0.10.3 (chiffrement des échanges, même protocole), `curve25519-dalek` 5.1.1, `zbus` 6.9.0 ; les versions retirées de `serde` et `pin-project-lite` sont remplacées
+- Chaque fichier de release est signé avec minisign par une clé réservée à la CI de release ; la publication échoue si le tag n'est pas sur `main` ou si une signature ne se vérifie pas. Base de la mise à jour automatique
+
+### Maintenance
+- Composants mis à jour : egui/eframe 0.38.1, rusqlite 0.44 (SQLite 3.55.0), walkdir 3, tray-icon 0.28, resvg 0.51, jiff 1.1.1, zip 9.10, Tokio 1.55, AccessKit 0.24.2 et les montées transitives compatibles ; images Rust 1.100 et actions GitHub figées sur empreinte. Protocole réseau inchangé, base lisible par la bêta 3 comme par cette version. egui 0.38 apporte ses corrections de saisie et de défilement ; l'espacement de l'interface est conservé
+- Banc d'essai de la mise à jour automatique (`make update-lab`, feature `update-test`) : N → N+1 puis version cassée → retour arrière, avec vérification de la conservation des messages sous Ubuntu, macOS et Windows
+
 ## [1.0.0-beta.3] — 2026-11-25
 
 Première release publiée sur GitHub : installateur et archive Windows, app macOS et cask Homebrew, AppImage, Flatpak et archive Linux, manifeste WinGet, flake Nix. Binaires non signés, par décision ([ADR 0002](docs/adr/0002-no-code-signing.fr.md)).

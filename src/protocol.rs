@@ -35,9 +35,39 @@ pub fn valid_username(username: &str) -> bool {
         && !username.chars().any(char::is_control)
 }
 
+/// Longueur maximale d'un nom affiché, en caractères.
+pub const MAX_DISPLAY_NAME_CHARS: usize = 32;
+
+/// Nom affiché valide, débarrassé des espaces extérieurs ; `None` pour un nom vide, trop
+/// long ou contenant un caractère de contrôle (retour à la ligne, tabulation…).
+pub fn normalize_display_name(raw: &str) -> Option<String> {
+    let name = raw.trim();
+    let valid = !name.is_empty()
+        && name.chars().count() <= MAX_DISPLAY_NAME_CHARS
+        && !name.chars().any(char::is_control);
+    valid.then(|| name.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn display_names_are_trimmed_bounded_and_single_line() {
+        assert_eq!(
+            normalize_display_name("  Hugo L. "),
+            Some("Hugo L.".to_string())
+        );
+        assert_eq!(normalize_display_name("   "), None);
+        assert_eq!(normalize_display_name("a\nb"), None);
+        assert_eq!(
+            normalize_display_name(&"é".repeat(32)),
+            Some("é".repeat(32))
+        );
+        assert_eq!(normalize_display_name(&"é".repeat(33)), None);
+        // Le « # » n'est interdit qu'aux noms de session (clés de salon).
+        assert_eq!(normalize_display_name("#1"), Some("#1".to_string()));
+    }
 
     #[test]
     fn media_ack_threshold_is_strict() {

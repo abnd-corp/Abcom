@@ -1,4 +1,4 @@
-use super::{apply_group_event, group_media_authorized};
+use super::{apply_group_event, group_media_authorized, source_conversation};
 use crate::app::AppState;
 use crate::message::{Group, GroupAction, GroupEvent};
 
@@ -252,4 +252,17 @@ fn group_media_requires_both_local_user_and_sender_membership() {
     assert!(group_media_authorized(&state, "Team", "bob"));
     assert!(!group_media_authorized(&state, "Team", "mallory"));
     assert!(!group_media_authorized(&state, "Unknown", "bob"));
+}
+
+#[test]
+fn source_conversation_is_everyone_the_room_or_the_sender() {
+    assert_eq!(source_conversation(None, "bob"), None);
+    assert_eq!(
+        source_conversation(Some("#projet"), "bob"),
+        Some("#projet".to_string())
+    );
+    assert_eq!(
+        source_conversation(Some("alice"), "bob"),
+        Some("bob".to_string())
+    );
 }

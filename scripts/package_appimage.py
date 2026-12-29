@@ -125,7 +125,8 @@ def main():
         subprocess.run(command, check=True)
         os.environ["ARCH"] = arch
         os.environ["VERSION"] = version
-        output = args.output.resolve() / f"Abcom-{version}-{arch}.AppImage"
+        # Nom sans version : mis à jour en place, le fichier garde son chemin (#134).
+        output = args.output.resolve() / f"Abcom-{arch}.AppImage"
         subprocess.run([str(maker), "--runtime-file", str(paths["runtime"]), str(appdir), str(output)], check=True)
         print(output)
 
