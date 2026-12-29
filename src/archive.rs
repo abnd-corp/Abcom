@@ -31,7 +31,8 @@ fn zip_dir_into<W: Write + std::io::Seek>(root: &Path, writer: W) -> std::io::Re
     // Les erreurs de parcours remontent : les ignorer produisait une archive
     // silencieusement incomplète, alors que l'utilisateur est informé que son
     // dossier est parti en entier.
-    for entry in WalkDir::new(root) {
+    // walkdir 3 ne borne plus les descripteurs ouverts : la limite de walkdir 2 est gardée.
+    for entry in WalkDir::new(root).max_open(10) {
         let entry =
             entry.map_err(|e| std::io::Error::other(format!("parcours du dossier : {e}")))?;
         let path = entry.path();

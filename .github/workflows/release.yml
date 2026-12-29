@@ -21,23 +21,40 @@ env:
 
 jobs:
   build:
-    name: Build ${{ matrix.target }}
+    name: Build ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    # Seul cet environnement, réservé aux tags `v*`, détient la clé Klipy de production.
+    environment: release
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          # Ubuntu 22.04 : la glibc la plus ancienne des runners, donc les binaires les plus portables.
+          - os: ubuntu-22.04
+            name: linux-x86_64
             target: x86_64-unknown-linux-gnu
             archive: abcom-linux-x86_64.tar.gz
+          - os: ubuntu-22.04-arm
+            name: linux-aarch64
+            target: aarch64-unknown-linux-gnu
+            archive: abcom-linux-aarch64.tar.gz
+          # Un seul .app universel (Apple silicon et Intel) : un seul fichier à choisir et à mettre à jour.
           - os: macos-latest
-            target: aarch64-apple-darwin
-            archive: abcom-macos-aarch64.tar.gz
+            name: macos-universal
+            archive: abcom-macos-universal.tar.gz
           - os: windows-latest
+            name: windows-x86_64
             target: x86_64-pc-windows-msvc
+            arch: x86_64
             archive: abcom-windows-x86_64.zip
+          # Compilé depuis x64 : les outils MSVC ARM64 et Inno Setup sont sur l'image Windows.
+          - os: windows-latest
+            name: windows-aarch64
+            target: aarch64-pc-windows-msvc
+            arch: aarch64
+            archive: abcom-windows-aarch64.zip
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || github.ref }}
 
@@ -63,19 +80,35 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
+      - name: Clé Klipy de production
+        shell: bash
+        env:
+          ABCOM_KLIPY_API_KEY: ${{ secrets.ABCOM_KLIPY_API_KEY }}
+        run: |
+          if [ -z "$ABCOM_KLIPY_API_KEY" ]; then
+            echo "::error::Secret ABCOM_KLIPY_API_KEY absent de l'environnement release : les GIF seraient indisponibles."
+            exit 1
+          fi
+
       - name: Build release
+        if: runner.os != 'macOS'
+        env:
+          ABCOM_KLIPY_API_KEY: ${{ secrets.ABCOM_KLIPY_API_KEY }}
         run: cargo build --release --locked --target ${{ matrix.target }}
 
       - name: Archive (Linux)
         if: runner.os == 'Linux'
         run: tar -czf ${{ matrix.archive }} -C target/${{ matrix.target }}/release abcom -C "$GITHUB_WORKSPACE" assets/app_icon.png scripts/abcom-install.sh
 
-      - name: Application et archive (macOS)
+      - name: Application universelle et archive (macOS)
         if: runner.os == 'macOS'
+        env:
+          ABCOM_KLIPY_API_KEY: ${{ secrets.ABCOM_KLIPY_API_KEY }}
         run: |
-          python3 scripts/package_macos.py target/${{ matrix.target }}/release/abcom dist/Abcom.app
+          bash scripts/build_macos_universal.sh dist/universal/abcom
+          python3 scripts/package_macos.py dist/universal/abcom dist/Abcom.app
           tar -czf ${{ matrix.archive }} -C dist Abcom.app
-          bash scripts/package_dmg.sh dist/Abcom.app abcom-macos-aarch64.dmg
+          bash scripts/package_dmg.sh dist/Abcom.app abcom-macos-universal.dmg
 
       - name: Archive (Windows)
         if: runner.os == 'Windows'
@@ -86,36 +119,50 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/check_windows_gui.ps1 -BinaryPath target/${{ matrix.target }}/release/abcom.exe
-          ./scripts/package_windows.ps1 -BinaryPath target/${{ matrix.target }}/release/abcom.exe
-          Copy-Item dist/windows/abcom-windows-x86_64-setup.exe .
+          ./scripts/package_windows.ps1 -BinaryPath target/${{ matrix.target }}/release/abcom.exe -Arch ${{ matrix.arch }}
+          Copy-Item dist/windows/abcom-windows-${{ matrix.arch }}-setup.exe .
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.archive }}
           path: |
             ${{ matrix.archive }}
-            abcom-windows-x86_64-setup.exe
-            abcom-macos-aarch64.dmg
+            abcom-windows-*-setup.exe
+            abcom-macos-universal.dmg
 
   linux-formats:
     uses: ./.github/workflows/linux-packages.yml
     with:
       source-ref: ${{ inputs.tag || github.ref }}
+      environment: release
+    secrets: inherit
     permissions:
       contents: read
 
   publish:
     name: Publier la Release
     needs: [build, linux-formats]
-    runs-on: ubuntu-latest
+    # Image fixée : le paquet minisign qui signe la release y est disponible (absent en 22.04).
+    runs-on: ubuntu-24.04
+    # Détient la clé de signature des mises à jour, réservée aux tags `v*` et à `main`.
+    environment: release
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - name: Le tag désigne un commit de main
+        run: |
+          git fetch --quiet origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Le tag ne pointe pas sur un commit de main : release et signature refusées."
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts
           merge-multiple: true
@@ -133,7 +180,16 @@ jobs:
           python3 scripts/write_checksums.py artifacts
           cat artifacts/SHA256SUMS.txt
 
-      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
+      - name: Signatures des mises à jour (minisign)
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          SIGNING_KEY: ${{ secrets.ABCOM_UPDATE_SIGNING_KEY }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y minisign
+          bash scripts/sign_release.sh artifacts "${RELEASE_TAG#v}" assets/update/release.pub
+
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
           # Une préversion (`-beta`, `-rc`) n'est pas publiée comme « latest ».
@@ -147,7 +203,8 @@ jobs:
             ⚠️ Binaires non signés, par choix ([ADR 0002](https://github.com/abnd-corp/Abcom/blob/main/docs/adr/0002-no-code-signing.md)) :
             ni Developer ID ni notarisation Apple, ni Authenticode. Vérifier le fichier avec
             `SHA256SUMS.txt`, puis autoriser le premier lancement (Confidentialité et sécurité
-            sous macOS, SmartScreen sous Windows).
+            sous macOS, SmartScreen sous Windows). Chaque fichier a sa signature minisign
+            (`.minisig`), vérifiable avec la clé publique `assets/update/release.pub` du dépôt.
           files: artifacts/*
 
   update-tap:
@@ -161,13 +218,13 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: dev
           fetch-depth: 0
       - name: Télécharger la release et générer le tap
         run: |
-          gh release download "$RELEASE_TAG" --pattern abcom-macos-aarch64.tar.gz --dir dist/tap-artifacts
+          gh release download "$RELEASE_TAG" --pattern abcom-macos-universal.tar.gz --dir dist/tap-artifacts
           python3 scripts/prepare_packages.py --artifacts dist/tap-artifacts --output dist/tap-recipes --version "${RELEASE_TAG#v}" --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}" --tap-output Casks
       - name: Proposer la mise à jour par PR
         run: |

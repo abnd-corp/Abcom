@@ -61,7 +61,12 @@ pub(crate) fn load_normalized_avatar(path: &Path) -> anyhow::Result<Vec<u8>> {
 /// Rasterise un SVG en image RGBA via resvg/usvg, à sa taille intrinsèque.
 #[cfg(feature = "avatar-svg")]
 fn rasterize_svg(data: &[u8]) -> anyhow::Result<image::DynamicImage> {
-    let tree = resvg::usvg::Tree::from_data(data, &resvg::usvg::Options::default())?;
+    // Résolveurs par défaut : aucune police chargée, comme avant resvg 0.51.
+    let tree = resvg::usvg::Tree::from_data(
+        data,
+        &resvg::usvg::Options::default(),
+        &resvg::usvg::Resolvers::default(),
+    )?;
     let size = tree.size().to_int_size();
     let (width, height) = (size.width().max(1), size.height().max(1));
     let mut pixmap = resvg::tiny_skia::Pixmap::new(width, height)
@@ -99,23 +104,22 @@ pub(crate) fn show_avatar(
     texture: Option<&egui::TextureHandle>,
     name: &str,
     size: f32,
-) {
+) -> egui::Response {
     let corner = avatar_corner(size);
     match texture {
-        Some(texture) => {
-            ui.add_sized(
-                [size, size],
-                egui::Image::new(egui::load::SizedTexture::new(
-                    texture.id(),
-                    egui::vec2(size, size),
-                ))
-                .corner_radius(corner),
-            );
-        }
+        Some(texture) => ui.add_sized(
+            [size, size],
+            egui::Image::new(egui::load::SizedTexture::new(
+                texture.id(),
+                egui::vec2(size, size),
+            ))
+            .corner_radius(corner),
+        ),
         None => {
-            let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
+            let (rect, response) =
+                ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
             if !ui.is_rect_visible(rect) {
-                return;
+                return response;
             }
             let painter = ui.painter();
             painter.rect_filled(rect, corner, placeholder_color(name));
@@ -131,6 +135,7 @@ pub(crate) fn show_avatar(
                 egui::FontId::proportional(size * 0.42),
                 egui::Color32::WHITE,
             );
+            response
         }
     }
 }

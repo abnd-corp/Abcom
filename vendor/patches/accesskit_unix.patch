@@ -18,7 +18,7 @@
 -rust-version = "1.87"
 +rust-version = "1.89"
  name = "accesskit_unix"
- version = "0.24.1"
+ version = "0.24.2"
  authors = ["The AccessKit contributors"]
 @@ -98,6 +88,6 @@
  optional = true

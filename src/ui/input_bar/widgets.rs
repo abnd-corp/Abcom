@@ -1,6 +1,7 @@
 //! Petits widgets de la barre de saisie : chips de pièces jointes, boutons
 //! peints et menu « + ».
 
+use crate::ui::close_button::{close_button, CloseSize};
 use eframe::egui;
 use std::path::Path;
 #[cfg(test)]
@@ -47,7 +48,12 @@ pub(super) fn attachment_label(path: &Path) -> String {
 /// en infobulle) et croix de retrait collée à droite. Renvoie `true` si la
 /// croix est cliquée. La largeur fixe permet une grille qui se replie sur
 /// plusieurs lignes sans jamais déborder.
-pub(super) fn attachment_chip(ui: &mut egui::Ui, path: &Path, width: f32) -> bool {
+pub(super) fn attachment_chip(
+    ui: &mut egui::Ui,
+    path: &Path,
+    width: f32,
+    remove_label: &str,
+) -> bool {
     let mut removed = false;
     egui::Frame::default()
         .fill(crate::ui::theme::palette(ui).surface_strong)
@@ -59,7 +65,7 @@ pub(super) fn attachment_chip(ui: &mut egui::Ui, path: &Path, width: f32) -> boo
                 ui.spacing_mut().item_spacing.x = 5.0;
                 ui.label(if path.is_dir() { "📁" } else { "📄" });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if chip_remove_button(ui) {
+                    if close_button(ui, remove_label, CloseSize::Item).clicked() {
                         removed = true;
                     }
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -155,31 +161,6 @@ pub(super) fn icon_button(
         crate::ui::theme::palette(ui).text,
     );
     response
-}
-
-/// Petite croix peinte pour retirer une pièce jointe (glyphe « ✕ » non rendu de
-/// façon fiable par la police). Renvoie `true` au clic.
-pub(super) fn chip_remove_button(ui: &mut egui::Ui) -> bool {
-    let accessible_label = "Retirer la pièce jointe";
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::click());
-    if ui.is_rect_visible(rect) {
-        let color = if resp.hovered() {
-            crate::ui::theme::palette(ui).danger
-        } else {
-            crate::ui::theme::palette(ui).text_muted
-        };
-        let stroke = egui::Stroke::new(1.6, color);
-        let c = rect.center();
-        let d = 3.5;
-        let p = ui.painter();
-        p.line_segment([c + egui::vec2(-d, -d), c + egui::vec2(d, d)], stroke);
-        p.line_segment([c + egui::vec2(d, -d), c + egui::vec2(-d, d)], stroke);
-    }
-    // Sans ceci, un bouton entièrement peint est invisible pour un lecteur
-    // d'écran — et introuvable pour les tests pilotés par AccessKit.
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, accessible_label));
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
-        .clicked()
 }
 
 pub(super) fn paint_plus_icon(painter: &egui::Painter, rect: egui::Rect, color: egui::Color32) {

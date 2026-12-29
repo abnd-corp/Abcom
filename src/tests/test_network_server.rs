@@ -249,6 +249,11 @@ async fn test_forged_authors_and_wrong_recipients_are_rejected() {
         }),
         NetworkPacket::Typing(TypingIndicator {
             from: "mallory".to_string(),
+            conversation: None,
+        }),
+        NetworkPacket::Typing(TypingIndicator {
+            from: "client".to_string(),
+            conversation: Some("quelqu-un-d-autre".to_string()),
         }),
         NetworkPacket::ReadReceipt(ReadReceipt {
             from: "mallory".to_string(),
@@ -265,6 +270,11 @@ async fn test_forged_authors_and_wrong_recipients_are_rejected() {
         NetworkPacket::Avatar(AvatarAnnounce {
             from: "mallory".to_string(),
             png: Vec::new(),
+        }),
+        // Un pair ne peut pas annoncer le nom affiché d'un autre.
+        NetworkPacket::Profile(crate::message::ProfileAnnounce {
+            from: "mallory".to_string(),
+            display_name: "Serveur".to_string(),
         }),
         NetworkPacket::Reaction(ReactionEvent {
             message_hash: 1,
@@ -305,6 +315,7 @@ async fn test_forged_authors_and_wrong_recipients_are_rejected() {
         .send(
             &serde_json::to_vec(&NetworkPacket::Typing(TypingIndicator {
                 from: "client".to_string(),
+                conversation: Some("#".to_string()),
             }))
             .unwrap(),
         )
@@ -315,7 +326,7 @@ async fn test_forged_authors_and_wrong_recipients_are_rejected() {
         .await
         .unwrap()
         .unwrap();
-    assert!(matches!(event, AppEvent::UserTyping(ref peer) if peer == "client"));
+    assert!(matches!(event, AppEvent::UserTyping(ref typing) if typing.from == "client"));
     assert!(rx.try_recv().is_err());
 }
 

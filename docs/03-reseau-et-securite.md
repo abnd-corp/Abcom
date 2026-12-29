@@ -66,11 +66,12 @@ Tous les échanges de chat sont des `NetworkPacket` (enum JSON taggé, [message/
 |---|---|
 | `Chat` | Message (fil public, privé ou salon — distingués par le champ `to_user`) |
 | `Group` | Événement de groupe : création, ajout/retrait de membre, renommage, suppression |
-| `Typing` | Indicateur de frappe |
+| `Typing` | Indicateur de frappe et conversation visée (`#` pour « Tous », `#<id>` pour un salon, sinon le destinataire) ; sans conversation (bêta 3 et antérieures), il est ignoré |
 | `Ack` | Accusé de livraison d'un message privé |
 | `ReadReceipt` | Accusé de lecture d'un message privé |
 | `Reaction` | Ajout ou retrait d'une réaction emoji |
 | `Avatar` | Annonce de l'avatar de l'expéditeur |
+| `Profile` | Nom affiché choisi par l'expéditeur (vide : son nom de session) ; refusé s'il ne vient pas du pair authentifié. Une version antérieure l'ignore, sans couper la connexion |
 
 La version de protocole vaut **3** depuis le passage des salons à un identifiant immuable : cet identifiant entre dans le hash des messages, donc un pair resté en version 2 calculerait des hashs différents et ses accusés ne correspondraient à rien. Un pair d'une version différente est rejeté au `Hello`.
 
@@ -80,9 +81,10 @@ Pour un salon, le champ « destinataire » porte l'**identifiant** du salon et n
 
 ## Accès réseau optionnels (hors LAN)
 
-La découverte, les conversations et les transferts locaux fonctionnent sans Internet. Deux services optionnels utilisent Internet :
+La découverte, les conversations et les transferts locaux fonctionnent sans Internet. Trois services optionnels utilisent Internet :
 
 - **Klipy** : les recherches de GIF/mèmes/stickers nécessitent une clé API et transmettent les termes recherchés ; chaque destinataire charge les médias depuis le CDN Klipy autorisé.
+- **Mise à jour automatique** : active par défaut, désactivable dans Paramètres → Général → Mises à jour. L'instance principale d'une release interroge `https://api.github.com/repos/abnd-corp/Abcom/releases` deux minutes après le démarrage puis toutes les six heures environ, sans jeton ni identifiant (seulement `User-Agent: Abcom/<version>`). Les fichiers ne viennent que de `github.com` et de ses domaines `*.githubusercontent.com`, en HTTPS. Une version n'est préparée qu'après vérification de sa signature minisign avec les clés intégrées au binaire, et de son commentaire signé (version et nom du fichier) ; rien n'est extrait ni lancé avant. Coupée, elle n'envoie aucune requête.
 - **Polices en ligne** : désactivées par défaut, elles exigent un accord dans Paramètres → Apparence → Polices. Leurs requêtes sont détaillées ci-dessous.
 
 Cliquer un lien externe ouvre aussi le navigateur du système.
