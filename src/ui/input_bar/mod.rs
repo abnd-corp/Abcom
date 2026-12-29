@@ -3,6 +3,7 @@ use crate::ui::i18n;
 use crate::util::MutexExt;
 use eframe::egui;
 
+use super::close_button::{close_button, CloseSize};
 use super::composer;
 use super::emoji_picker::emoji_shortcode_trigger;
 use super::AbcomApp;
@@ -14,9 +15,9 @@ mod widgets;
 use sending::chat_wire_size;
 use sending::send_current_message;
 use widgets::{
-    action_button, attachment_chip, attachment_menu_popup, chip_remove_button, icon_button,
-    paint_plus_icon, paint_send_icon, should_send_message, AttachmentMenuAction,
-    ACTION_BUTTON_SIZE, COMPOSER_BORDER_WIDTH,
+    action_button, attachment_chip, attachment_menu_popup, icon_button, paint_plus_icon,
+    paint_send_icon, should_send_message, AttachmentMenuAction, ACTION_BUTTON_SIZE,
+    COMPOSER_BORDER_WIDTH,
 };
 #[cfg(test)]
 use widgets::{attachment_label, push_unique_paths};
@@ -90,6 +91,7 @@ impl AbcomApp {
         let mut gif_button_clicked = false;
         let mut picker_action: Option<AttachmentMenuAction> = None;
         let typing_list = self.sidebar_cache.typing.clone();
+        let keyboard_elsewhere = self.keyboard_elsewhere(ctx);
         let add_files_label = self.t(i18n::AJOUTER_DES_FICHIERS);
         let add_folder_label = self.t(i18n::AJOUTER_UN_DOSSIER);
 
@@ -177,7 +179,10 @@ impl AbcomApp {
                                             ui.with_layout(
                                                 egui::Layout::right_to_left(egui::Align::Center),
                                                 |ui| {
-                                                    if chip_remove_button(ui) {
+                                                    let cancel = self.t(i18n::ANNULER_LA_REPONSE);
+                                                    if close_button(ui, cancel, CloseSize::Item)
+                                                        .clicked()
+                                                    {
                                                         self.replying_to = None;
                                                     }
                                                     ui.add_space(4.0);
@@ -297,7 +302,11 @@ impl AbcomApp {
                                                 for line in paths.chunks(per_row) {
                                                     ui.horizontal(|ui| {
                                                         for (index, path) in line {
-                                                            if attachment_chip(ui, path, CHIP_W) {
+                                                            let remove = self
+                                                                .t(i18n::RETIRER_LA_PIECE_JOINTE);
+                                                            if attachment_chip(
+                                                                ui, path, CHIP_W, remove,
+                                                            ) {
                                                                 remove_index = Some(*index);
                                                             }
                                                         }
@@ -337,6 +346,7 @@ impl AbcomApp {
                                     available_w,
                                     &mut self.composer.selection_anchor,
                                     placeholder,
+                                    keyboard_elsewhere,
                                 );
 
                             // Collage au-delà du plafond : le texte devient une
@@ -393,7 +403,8 @@ impl AbcomApp {
                                         // et Cmd/Ctrl+Entrée reste l'envoi.
                                         let plain_enter = ui.input(|i| {
                                             i.key_pressed(egui::Key::Enter)
-                                                && !(i.modifiers.command || i.modifiers.ctrl)
+                                                && (keyboard_elsewhere
+                                                    || !(i.modifiers.command || i.modifiers.ctrl))
                                         });
                                         if send_btn.clicked() && !plain_enter {
                                             pressed_enter = true;
@@ -569,7 +580,8 @@ impl AbcomApp {
                             }
 
                             // Consumir las flechas solo si el menú de shortcodes está abierto
-                            if self.composer.has_focus && menu_open_now {
+                            let composing = self.composer.has_focus && !keyboard_elsewhere;
+                            if composing && menu_open_now {
                                 if ctx.input_mut(|i| {
                                     i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown)
                                 }) && !shortcode_list.is_empty()
@@ -587,7 +599,7 @@ impl AbcomApp {
                                 }
                             }
 
-                            if self.composer.has_focus && !shortcode_list.is_empty() {
+                            if composing && !shortcode_list.is_empty() {
                                 super::emoji_picker::show_shortcode_popup(
                                     ctx,
                                     ui,
@@ -643,7 +655,8 @@ impl AbcomApp {
                             // Ctrl+Entrée ; Entrée seule insère une nouvelle
                             // ligne dans le composeur.
                             let pressed_enter_fallback = ui.input(|i| {
-                                i.key_pressed(egui::Key::Enter)
+                                !keyboard_elsewhere
+                                    && i.key_pressed(egui::Key::Enter)
                                     && (i.modifiers.command || i.modifiers.ctrl)
                             });
 

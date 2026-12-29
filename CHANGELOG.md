@@ -7,6 +7,14 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ## [Non publié]
 
+### Modifié
+- Une seule croix de fermeture pour toutes les fenêtres et les éléments qu'on retire : même dessin, rouge au survol, avec infobulle et nom accessible
+- L'aperçu d'image, les participants, le renommage et la suppression d'un contact deviennent modaux, comme les paramètres : fond assombri, fermeture par la croix, Échap ou un clic sur le fond. Le panneau GIF reste un panneau ancré, sans croix
+
+### Corrigé
+- Le texte tapé dans une fenêtre (création de salon, recherche, renommage, paramètres…) ne s'écrit plus aussi dans la conversation derrière, et la touche d'envoi n'y fait plus partir le brouillon
+- La fenêtre des participants retient elle aussi le clavier et se ferme avec Échap ; la croix de la réponse en cours annonce « Annuler la réponse » au lieu de « Retirer la pièce jointe »
+
 ### Sécurité
 - Composants mis à jour pour les avis RustSec : `serde_json` 1.0.157, `snow` 0.10.3 (chiffrement des échanges, même protocole), `curve25519-dalek` 5.1.1, `zbus` 6.9.0 ; les versions retirées de `serde` et `pin-project-lite` sont remplacées
 

@@ -8,36 +8,13 @@
 
 use eframe::egui;
 
+use super::close_button::{close_button, CloseSize};
+
 /// Marge laissée entre une boîte modale et le bord de la fenêtre, par axe.
 const MODAL_MARGIN: f32 = 48.0;
 /// Plancher de largeur et de hauteur : en deçà, la boîte n'est plus utilisable.
 const MODAL_MIN_WIDTH: f32 = 240.0;
 const MODAL_MIN_HEIGHT: f32 = 160.0;
-
-/// Croix de fermeture peinte : le glyphe « ✕ » n'est pas rendu de façon fiable
-/// par les polices embarquées (même raison que `chip_remove_button`).
-fn close_button(ui: &mut egui::Ui, label: &str) -> bool {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::click());
-    if ui.is_rect_visible(rect) {
-        let color = if resp.hovered() {
-            crate::ui::theme::palette(ui).danger
-        } else {
-            crate::ui::theme::palette(ui).text_muted
-        };
-        let stroke = egui::Stroke::new(1.8, color);
-        let c = rect.center();
-        let d = 5.0;
-        let p = ui.painter();
-        p.line_segment([c + egui::vec2(-d, -d), c + egui::vec2(d, d)], stroke);
-        p.line_segment([c + egui::vec2(d, -d), c + egui::vec2(-d, d)], stroke);
-    }
-    // Bouton entièrement peint : sans ceci, il est invisible pour un lecteur
-    // d'écran et introuvable pour les tests pilotés par AccessKit.
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
-    resp.on_hover_text(label)
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .clicked()
-}
 
 /// Boîte modale centrée : bandeau de titre, croix de fermeture, puis le
 /// contenu.
@@ -103,9 +80,15 @@ impl<'a> Modal<'a> {
 
             let mut close = false;
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(title).heading());
+                // Sans hauteur minimale, la rangée est plus basse que la croix et la décentre.
+                ui.set_min_height(CloseSize::Window.side());
+                // La croix se place d'abord : un titre trop long se tronque sans la chasser.
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    close = close_button(ui, close_label);
+                    close = close_button(ui, close_label, CloseSize::Window).clicked();
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        let title = egui::RichText::new(title).heading();
+                        ui.add(egui::Label::new(title).truncate());
+                    });
                 });
             });
             ui.separator();

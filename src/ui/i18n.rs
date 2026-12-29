@@ -126,6 +126,8 @@ catalog! {
     CHOISIR_UNE_IMAGE => ("Choisir une image…", "Choose an image…"),
     CHANGER_L_IMAGE => ("Changer l'image…", "Change image…"),
     RETIRER => ("Retirer", "Remove"),
+    RETIRER_LA_PIECE_JOINTE => ("Retirer la pièce jointe", "Remove attachment"),
+    ANNULER_LA_REPONSE => ("Annuler la réponse", "Cancel reply"),
     LANGUE => ("Langue", "Language"),
     THEME => ("Thème", "Theme"),
     SUIVRE_LE_SYSTEME => ("Suivre le système", "Follow system"),
