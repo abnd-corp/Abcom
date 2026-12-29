@@ -7,11 +7,21 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ## [Non publié]
 
+### Ajouté
+- Release pour toutes les architectures : Windows ARM64 natif (archive et installateur), app macOS universelle (Apple silicon et Intel, DMG et archive `abcom-macos-universal`), archive, AppImage et Flatpak Linux ARM64. Le cask Homebrew n'est plus réservé à Apple silicon et le manifeste WinGet propose x64 et ARM64
+- Binaires Linux compilés sur Ubuntu 22.04 : ils tournent sur des distributions plus anciennes qu'avec l'image `ubuntu-latest`
+
+### Modifié
+- Envoi des messages : la combinaison se choisit dans Paramètres → Général (Entrée, Ctrl/Cmd+Entrée ou Maj+Entrée). Entrée envoie désormais par défaut, Maj+Entrée va à la ligne ; la zone de saisie rappelle la combinaison choisie
+
 ### Corrigé
+- GIF, mèmes et stickers disponibles dans toutes les releases (Windows, macOS, Linux, AppImage, Flatpak) : la clé Klipy de production est intégrée à la compilation par la CI de release, qui échoue si elle manque. `ABCOM_KLIPY_API_KEY` reste prioritaire à l'exécution
+- La zone de saisie ne saute plus quand on ajoute ou retire une ligne : l'image dimensionnée avant la frappe, qui débordait sous la fenêtre, n'est plus affichée
 - Le texte tapé dans une fenêtre (création de salon, recherche, renommage, paramètres…) ne s'écrit plus aussi dans la conversation derrière, et la touche d'envoi n'y fait plus partir le brouillon
 
 ### Sécurité
 - Composants mis à jour pour les avis RustSec : `serde_json` 1.0.157, `snow` 0.10.3 (chiffrement des échanges, même protocole), `curve25519-dalek` 5.1.1, `zbus` 6.9.0 ; les versions retirées de `serde` et `pin-project-lite` sont remplacées
+- Chaque fichier de release est signé avec minisign par une clé réservée à la CI de release ; la publication échoue si le tag n'est pas sur `main` ou si une signature ne se vérifie pas. Base de la mise à jour automatique
 
 ## [1.0.0-beta.3] — 2026-11-25
 
