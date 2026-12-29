@@ -103,7 +103,7 @@ fn healthy_start_forgets_the_update_and_its_backups() {
     let sandbox = Sandbox::new("healthy");
     std::fs::write(sandbox.data.join("abcom.db"), "base").unwrap();
     let pending = sandbox.install_current();
-    assert_eq!(on_startup(&sandbox.data, &[]), Startup::Continue);
+    assert_eq!(on_startup(&sandbox.data, &[]).unwrap(), Startup::Continue);
     assert!(db_backup_dir(&sandbox.data).join("abcom.db").is_file());
     assert_eq!(report_healthy(&sandbox.data), Some(current_version()));
     assert_eq!(read_pending(&sandbox.data), None);
@@ -123,14 +123,14 @@ fn repeated_failed_starts_roll_back_files_and_database() {
     std::fs::write(sandbox.data.join("abcom.db"), "avant migration").unwrap();
     let pending = sandbox.install_current();
     for expected in 1..=MAX_FAILED_STARTS {
-        assert_eq!(on_startup(&sandbox.data, &[]), Startup::Continue);
+        assert_eq!(on_startup(&sandbox.data, &[]).unwrap(), Startup::Continue);
         assert_eq!(read_pending(&sandbox.data).unwrap().failed_starts, expected);
         // La nouvelle version « migre » la base puis plante avant d'être saine.
         std::fs::write(sandbox.data.join("abcom.db"), "migrée").unwrap();
     }
     // Troisième démarrage : retour arrière. Le relancement échoue ici (fichier non exécutable),
     // ce qui laisse le test sans processus fils.
-    on_startup(&sandbox.data, &[]);
+    on_startup(&sandbox.data, &[]).unwrap();
     assert_eq!(Sandbox::read(&sandbox.target), "ancienne");
     assert_eq!(
         Sandbox::read(&sibling(&sandbox.target, "failed")),
@@ -158,10 +158,48 @@ fn another_version_pending_is_left_to_the_running_backup() {
     std::fs::write(&staged, "nouvelle").unwrap();
     let newer = Version::parse("99.0.0").unwrap();
     install(&sandbox.kind(), &staged, &newer, &sandbox.data).unwrap();
-    assert_eq!(on_startup(&sandbox.data, &[]), Startup::Continue);
+    assert_eq!(on_startup(&sandbox.data, &[]).unwrap(), Startup::Continue);
     assert_eq!(read_pending(&sandbox.data).unwrap().failed_starts, 0);
     assert_eq!(report_healthy(&sandbox.data), None);
     assert!(read_pending(&sandbox.data).is_some());
+}
+
+#[test]
+fn a_failed_snapshot_prevents_starting_the_migration() {
+    let sandbox = Sandbox::new("backup-failed");
+    let db = sandbox.data.join("abcom.db");
+    std::fs::write(&db, "base intacte").unwrap();
+    let pending = sandbox.install_current();
+    std::fs::write(
+        db_backup_dir(&sandbox.data),
+        "fichier qui bloque le renommage",
+    )
+    .unwrap();
+
+    assert!(on_startup(&sandbox.data, &[]).is_err());
+    assert_eq!(read_pending(&sandbox.data), Some(pending));
+    let staging =
+        db_backup_dir(&sandbox.data).with_extension(format!("tmp-{}", std::process::id()));
+    assert!(!staging.exists());
+    assert_eq!(Sandbox::read(&db), "base intacte");
+}
+
+#[cfg(windows)]
+#[test]
+fn supervisor_waits_for_the_process_to_exit() {
+    assert_eq!(
+        windows::wait_for_shutdown(std::process::id(), Duration::from_millis(5))
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::TimedOut
+    );
+
+    let mut child = Command::new("cmd.exe")
+        .args(["/D", "/C", "exit"])
+        .spawn()
+        .unwrap();
+    child.wait().unwrap();
+    windows::wait_for_shutdown(child.id(), Duration::from_secs(1)).unwrap();
 }
 
 #[cfg(unix)]

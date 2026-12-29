@@ -15,14 +15,14 @@ use semver::Version;
 use super::install::InstallKind;
 use super::release::current_version;
 
-/// Argument interne du superviseur : `--update-supervise <exécutable> [arguments…]`.
+/// Argument interne du superviseur : `--update-supervise <pid> <exécutable> [arguments…]`.
 pub const SUPERVISE_FLAG: &str = "--update-supervise";
 /// Démarrages ratés d'une nouvelle version avant qu'elle ne se remplace par l'ancienne.
 const MAX_FAILED_STARTS: u32 = 2;
 /// Après ce délai de fonctionnement, la nouvelle version est considérée saine.
 pub const HEALTHY_AFTER: Duration = Duration::from_secs(10);
-/// Le superviseur attend la libération des ports, puis la santé de la nouvelle version.
-const PORT_WAIT: Duration = Duration::from_secs(30);
+/// Le superviseur attend l'arrêt de l'ancienne version, puis la santé de la nouvelle.
+const SHUTDOWN_WAIT: Duration = Duration::from_secs(30);
 const HEALTH_WAIT: Duration = Duration::from_secs(90);
 
 /// Mise à jour installée mais pas encore démarrée avec succès.
@@ -232,33 +232,34 @@ pub enum Startup {
 
 /// Au démarrage de l'instance principale, avant la base : sauvegarde la base avant la première
 /// migration d'une nouvelle version, compte ses démarrages ratés et revient en arrière au-delà.
-pub fn on_startup(data_dir: &Path, args: &[String]) -> Startup {
+pub fn on_startup(data_dir: &Path, args: &[String]) -> Result<Startup, String> {
     remove_leftovers(data_dir);
     let Some(mut pending) = read_pending(data_dir) else {
-        return Startup::Continue;
+        return Ok(Startup::Continue);
     };
     if pending.version != current_version() {
         // La copie de secours tourne (superviseur ou retour arrière) : rien à compter ici.
-        return Startup::Continue;
+        return Ok(Startup::Continue);
     }
-    if pending.failed_starts == 0 && !db_backup_dir(data_dir).exists() {
-        if let Err(error) = backup_database(data_dir) {
-            tracing::warn!(%error, "base non sauvegardée avant la mise à jour");
-        }
+    if pending.failed_starts == 0 && !db_backup_dir(data_dir).is_dir() {
+        backup_database(data_dir)
+            .map_err(|error| format!("sauvegarde de la base avant la mise à jour : {error}"))?;
     }
     if pending.failed_starts >= MAX_FAILED_STARTS {
         tracing::error!(version = %pending.version, "démarrages ratés : retour à la version précédente");
-        return match rollback(data_dir, &pending).and_then(|()| relaunch(&pending.launch, args)) {
-            Ok(()) => Startup::RolledBack,
-            Err(error) => {
-                tracing::error!(%error, "retour arrière impossible");
-                Startup::Continue
-            }
-        };
+        return Ok(
+            match rollback(data_dir, &pending).and_then(|()| relaunch(&pending.launch, args)) {
+                Ok(()) => Startup::RolledBack,
+                Err(error) => {
+                    tracing::error!(%error, "retour arrière impossible");
+                    Startup::Continue
+                }
+            },
+        );
     }
     pending.failed_starts += 1;
-    let _ = write_pending(data_dir, &pending);
-    Startup::Continue
+    write_pending(data_dir, &pending)?;
+    Ok(Startup::Continue)
 }
 
 /// La nouvelle version a tenu : on oublie la mise à jour en attente et sa copie de secours.
@@ -318,11 +319,20 @@ fn database_files(data_dir: &Path) -> Vec<PathBuf> {
 
 fn backup_database(data_dir: &Path) -> std::io::Result<()> {
     let dir = db_backup_dir(data_dir);
-    std::fs::create_dir_all(&dir)?;
-    for file in database_files(data_dir) {
-        std::fs::copy(&file, dir.join(file.file_name().unwrap_or_default()))?;
+    let staging = dir.with_extension(format!("tmp-{}", std::process::id()));
+    // Une copie incomplète ne doit jamais pouvoir remplacer la base au retour arrière.
+    remove_any(&staging);
+    std::fs::create_dir_all(&staging)?;
+    let result = (|| {
+        for file in database_files(data_dir) {
+            std::fs::copy(&file, staging.join(file.file_name().unwrap_or_default()))?;
+        }
+        std::fs::rename(&staging, &dir)
+    })();
+    if result.is_err() {
+        remove_any(&staging);
     }
-    Ok(())
+    result
 }
 
 fn restore_database(data_dir: &Path) -> std::io::Result<()> {
@@ -378,6 +388,7 @@ pub fn restart(data_dir: &Path, args: &[String]) -> Result<(), String> {
     let pending = read_pending(data_dir).ok_or("aucune mise à jour installée")?;
     let mut supervisor_args = vec![
         SUPERVISE_FLAG.to_string(),
+        std::process::id().to_string(),
         pending.launch.to_string_lossy().into_owned(),
     ];
     supervisor_args.extend(args.iter().cloned());
@@ -386,8 +397,18 @@ pub fn restart(data_dir: &Path, args: &[String]) -> Result<(), String> {
 
 /// Mode superviseur, sans interface ni réseau : attend la fermeture de l'application, lance la
 /// nouvelle version et revient en arrière si elle s'arrête en échec avant d'être saine.
-pub fn supervise(data_dir: &Path, exe: &Path, args: &[String]) {
-    wait_until_ports_free(PORT_WAIT);
+pub fn supervise(data_dir: &Path, parent_pid: u32, exe: &Path, args: &[String]) {
+    // Sous Windows, sonder le port depuis la copie de secours déclencherait le pare-feu.
+    #[cfg(windows)]
+    if let Err(error) = windows::wait_for_shutdown(parent_pid, SHUTDOWN_WAIT) {
+        tracing::error!(%error, parent_pid, "l'ancienne version ne s'est pas arrêtée");
+        return;
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = parent_pid;
+        wait_until_ports_free(SHUTDOWN_WAIT);
+    }
     let mut child = match Command::new(exe).args(args).spawn() {
         Ok(child) => child,
         Err(error) => {
@@ -429,6 +450,7 @@ fn roll_back_and_relaunch(data_dir: &Path, args: &[String]) {
 
 /// L'application libère ses ports en se fermant ; la nouvelle version ne pourrait pas écouter
 /// avant (il n'y a pas d'instance unique).
+#[cfg(not(windows))]
 fn wait_until_ports_free(limit: Duration) {
     let port = crate::config::chat_port();
     let started = Instant::now();
@@ -446,7 +468,38 @@ fn wait_until_ports_free(limit: Duration) {
 
 #[cfg(windows)]
 mod windows {
+    use std::io;
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use std::time::Duration;
+
+    use windows_sys::Win32::Foundation::{ERROR_INVALID_PARAMETER, WAIT_OBJECT_0, WAIT_TIMEOUT};
     use windows_sys::Win32::System::Registry::{RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE,
+    };
+
+    pub(super) fn wait_for_shutdown(pid: u32, limit: Duration) -> io::Result<()> {
+        // SAFETY : ouverture du processus par PID, avec le seul droit d'attente.
+        let process = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, pid) };
+        if process.is_null() {
+            let error = io::Error::last_os_error();
+            return if error.raw_os_error() == Some(ERROR_INVALID_PARAMETER as i32) {
+                // L'ancien processus est déjà sorti avant l'ouverture du handle.
+                Ok(())
+            } else {
+                Err(error)
+            };
+        }
+        // SAFETY : handle valide et possédé, renvoyé par OpenProcess.
+        let process = unsafe { OwnedHandle::from_raw_handle(process) };
+        let millis = limit.as_millis().min(u128::from(u32::MAX - 1)) as u32;
+        // SAFETY : le handle reste valide pendant toute l'attente.
+        match unsafe { WaitForSingleObject(process.as_raw_handle(), millis) } {
+            WAIT_OBJECT_0 => Ok(()),
+            WAIT_TIMEOUT => Err(io::Error::from(io::ErrorKind::TimedOut)),
+            _ => Err(io::Error::last_os_error()),
+        }
+    }
 
     /// Paramètres → Applications et WinGet lisent la version de l'installation Inno.
     pub(super) fn set_display_version(version: &semver::Version) {
