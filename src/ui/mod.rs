@@ -13,6 +13,8 @@ use crate::message::{
 use crate::platform::tray;
 use crate::util::MutexExt;
 
+pub use updates::UPDATE_AUTO_PREF;
+
 mod appearance;
 mod appearance_tab;
 mod avatar;
@@ -42,6 +44,7 @@ mod snapshot;
 mod sound;
 mod theme;
 mod themes;
+mod updates;
 
 /// Nombre de messages affichés au départ et pas de chargement du fenêtrage
 /// façon Discord (le fil charge 100 messages de plus en remontant).
@@ -146,6 +149,8 @@ pub struct UiRuntimeChannels {
     pub media_offer_rx: mpsc::Receiver<MediaStreamOffer>,
     /// Magasin TOFU partagé : l'UI n'y touche que pour le ré-appairage explicite.
     pub trust: Arc<crate::network::secure::TrustStore>,
+    /// Mise à jour automatique ; absente en développement, pour une instance secondaire et en test.
+    pub update: Option<crate::update::UpdateHandle>,
 }
 
 /// Textures emoji décodées à la demande, indexées comme `emoji_registry::EMOJI_DATA`.
@@ -316,6 +321,9 @@ pub(crate) struct AbcomApp {
     pub(crate) notif_preview: bool,
     /// Lancement au démarrage de session activé (persisté + état système).
     pub(crate) autostart_enabled: bool,
+    pub(crate) update: Option<crate::update::UpdateHandle>,
+    /// Mise à jour automatique activée (persisté).
+    pub(crate) update_auto: bool,
     pub(crate) net: NetworkChannels,
     pub(crate) composer: ComposerState,
     pub(crate) show_attachment_menu: bool,
@@ -471,6 +479,7 @@ impl AbcomApp {
         let (
             notif_preview,
             autostart_enabled,
+            update_auto,
             retention_days,
             purge_includes_images,
             saved_appearance,
@@ -480,6 +489,7 @@ impl AbcomApp {
             (
                 s.pref_bool("notif_preview", true),
                 s.pref_bool("autostart", false) && crate::platform::autostart::is_supported(),
+                s.pref_bool(UPDATE_AUTO_PREF, true),
                 s.retention_days(),
                 s.purge_includes_images(),
                 appearance::Appearance::from_pref(s.pref_str(appearance::Appearance::PREF_KEY)),
@@ -619,6 +629,8 @@ impl AbcomApp {
             really_quit: false,
             notif_preview,
             autostart_enabled,
+            update: channels.update,
+            update_auto,
             chat_cache: snapshot::ChatCache::default(),
             sidebar_cache: snapshot::SidebarCache::default(),
             chat_visible_count: CHAT_WINDOW_STEP,

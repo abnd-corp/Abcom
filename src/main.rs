@@ -289,6 +289,18 @@ fn run() -> anyhow::Result<()> {
         }
     }
 
+    // Mise à jour automatique : instance principale d'un build de release seulement ; une instance
+    // de test ou un `cargo run` ne touche jamais à l'installation.
+    let update = (!cfg!(debug_assertions) && config::instance_id() == 0).then(|| {
+        let enabled = state.lock_safe().pref_bool(ui::UPDATE_AUTO_PREF, true);
+        let update_ctx = ui_ctx.clone();
+        abcom::update::spawn(rt.handle(), config::data_dir(), enabled, move || {
+            if let Some(ctx) = update_ctx.get() {
+                ctx.request_repaint();
+            }
+        })
+    });
+
     // Pair expiré → sa connexion est libérée : son adresse ne sera plus valide.
     let (peer_gone_tx, mut peer_gone_rx) = mpsc::channel::<String>(64);
     {
@@ -337,6 +349,7 @@ fn run() -> anyhow::Result<()> {
             send_media_tx,
             media_offer_rx,
             trust,
+            update,
         },
         start_minimized,
         tray_host,
