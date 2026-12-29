@@ -13,8 +13,8 @@ Tout le reste est le code de production : client HTTP, signature, extraction, es
   python3 scripts/update_lab.py            scénario automatique vérifié (N → N+1, N+2 → retour à N+1)
   python3 scripts/update_lab.py --manual   N lancé : cliquer soi-même sur « Redémarrer pour mettre à jour »
   python3 scripts/update_lab.py --installer  Windows : N installée par l'installateur Inno Setup
-  python3 scripts/update_lab.py --export DIR  construit et empaquette seulement, pour un essai sur une
-                                             machine sans chaîne de compilation (signature à refaire)
+  python3 scripts/update_lab.py --export DIR  exporte les paquets signés et les listes de releases
+                                              pour un serveur de test sur http://localhost:8765
 """
 
 import argparse
@@ -110,6 +110,25 @@ def data_dir():
     return path
 
 
+def write_listing(path, url, versions):
+    releases = []
+    for version in versions:
+        release_url = f"{url}/v{version}"
+        assets = [{
+            "name": asset.name,
+            "size": asset.stat().st_size,
+            "browser_download_url": f"{release_url}/{asset.name}",
+        } for asset in sorted((path.parent / f"v{version}").iterdir())]
+        releases.append({
+            "tag_name": f"v{version}",
+            "draft": False,
+            "prerelease": True,
+            "html_url": f"{release_url}/",
+            "assets": assets,
+        })
+    path.write_text(json.dumps(releases, indent=2))
+
+
 class Lab:
     def __init__(self, work, install_dir=None):
         self.work = work
@@ -184,31 +203,13 @@ class Lab:
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
-        self.write_listing()
+        write_listing(self.server_dir / "releases.json", self.url, self.published)
         log(f"fausse API GitHub : {self.url}/releases.json")
 
     def publish(self, version):
         self.published.insert(0, version)
-        self.write_listing()
+        write_listing(self.server_dir / "releases.json", self.url, self.published)
         log(f"release publiée : v{version}")
-
-    def write_listing(self):
-        releases = []
-        for version in self.published:
-            folder = self.server_dir / f"v{version}"
-            assets = [{
-                "name": path.name,
-                "size": path.stat().st_size,
-                "browser_download_url": f"{self.url}/v{version}/{path.name}",
-            } for path in sorted(folder.iterdir())]
-            releases.append({
-                "tag_name": f"v{version}",
-                "draft": False,
-                "prerelease": True,
-                "html_url": f"{self.url}/v{version}/",
-                "assets": assets,
-            })
-        (self.server_dir / "releases.json").write_text(json.dumps(releases, indent=2))
 
     # -- Installation et lancement -----------------------------------------------------------
 
@@ -227,16 +228,17 @@ class Lab:
              "-Arch", arch()])
         return next(Path(setup_dir).glob("*-setup.exe"))
 
-    def export(self, folder, binaries):
-        """Archives de chaque version et, sous Windows x86-64, installateur de N."""
+    def export(self, folder, base):
+        """Paquets signés, clé publique et, sous Windows, installateur de N."""
         folder.mkdir(parents=True)
-        for version in binaries:
-            shutil.copytree(self.server_dir / f"v{version}", folder / f"v{version}",
-                            ignore=shutil.ignore_patterns("*.minisig"))
-        if system() == "windows" and arch() == "x86_64":
-            # L'installateur garde le nom du fichier : partir de celui du paquet, `abcom.exe`.
-            packaged = self.work / f"paquet-{BASE}" / "abcom.exe"
-            shutil.copy2(self.build_installer(packaged, self.work / "installateur"), folder)
+        server = folder / "serveur"
+        shutil.copytree(self.server_dir, server)
+        shutil.copy2(f"{self.key}.pub", folder / "test.pub")
+        url = "http://localhost:8765"
+        write_listing(server / "releases1.json", url, [NEXT])
+        write_listing(server / "releases2.json", url, [BROKEN, NEXT])
+        if system() == "windows":
+            shutil.copy2(self.build_installer(base, self.work / "installateur"), folder)
         log(f"exporté dans {folder}")
 
     def run_installer(self, binary):
@@ -391,7 +393,7 @@ def main():
         sys.exit("--installer ne vaut que sous Windows, sans --install-dir.")
     if shutil.which("minisign") is None:
         sys.exit("minisign est nécessaire (brew install minisign, ou apt install minisign).")
-    if data_dir().exists():
+    if not args.export and data_dir().exists():
         shutil.rmtree(data_dir())
 
     # Chemin complet : le dossier temporaire de Windows est donné en noms courts (RUNNER~1), et
@@ -407,11 +409,11 @@ def main():
         lab.create_test_key()
         binaries = {BASE: lab.build(BASE), NEXT: lab.build(NEXT), BROKEN: lab.build(BROKEN, broken=True)}
         installables = {version: lab.package(binary, version) for version, binary in binaries.items()}
+        base = installables[BASE]
         if args.export:
-            lab.export(args.export.resolve(), binaries)
+            lab.export(args.export.resolve(), base)
             succeeded = True
             return 0
-        base = installables[BASE]
         lab.run_installer(base) if args.installer else lab.install(base)
         lab.serve()
         manual(lab) if args.manual else automatic(lab)
@@ -429,7 +431,8 @@ def main():
         # Un échec garde tout pour l'analyse ; un succès ne laisse rien derrière lui.
         if succeeded and not args.keep:
             shutil.rmtree(work, ignore_errors=True)
-            shutil.rmtree(data_dir(), ignore_errors=True)
+            if not args.export:
+                shutil.rmtree(data_dir(), ignore_errors=True)
             if install_dir:
                 shutil.rmtree(install_dir, ignore_errors=True)
 
