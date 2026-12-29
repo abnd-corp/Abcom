@@ -319,6 +319,12 @@ fn database_files(data_dir: &Path) -> Vec<PathBuf> {
 
 fn backup_database(data_dir: &Path) -> std::io::Result<()> {
     let dir = db_backup_dir(data_dir);
+    if dir.try_exists()? {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "la destination de la sauvegarde existe déjà",
+        ));
+    }
     let staging = dir.with_extension(format!("tmp-{}", std::process::id()));
     // Une copie incomplète ne doit jamais pouvoir remplacer la base au retour arrière.
     remove_any(&staging);
