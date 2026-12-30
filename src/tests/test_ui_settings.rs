@@ -186,3 +186,25 @@ fn storage_purge_controls_are_reachable_and_preferences_are_saved() {
         "bouton inaccessible : {rect:?}"
     );
 }
+
+#[test]
+fn profile_preview_keeps_the_photo_when_a_display_name_is_chosen() {
+    let mut s = session(
+        SettingsTab::Profile,
+        egui::vec2(860.0, 600.0),
+        1.0,
+        UiLanguage::French,
+    );
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgba8(4, 4)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    {
+        let app = s.app.borrow();
+        let mut state = app.state.lock_safe();
+        state.set_my_avatar(png.into_inner());
+        assert!(state.set_my_display_name("Autre Nom"));
+    }
+    s.settle();
+    assert!(s.app.borrow().avatar_textures.contains_key("moi"));
+}
