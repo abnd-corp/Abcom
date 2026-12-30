@@ -46,8 +46,12 @@ impl AbcomApp {
 
         // Avatar courant (texture chargée paresseusement) calculé avant la
         // fenêtre pour éviter un double emprunt de `self` dans la closure.
-        let my_name = self.state.lock_safe().my_display_name().to_string();
-        let avatar_texture = self.avatar_texture(ctx, &my_name);
+        // La photo est rangée sous l'identifiant de session ; le nom affiché ne sert qu'au texte.
+        let (session_name, my_name) = {
+            let s = self.state.lock_safe();
+            (s.my_username.clone(), s.my_display_name().to_string())
+        };
+        let avatar_texture = self.avatar_texture(ctx, &session_name);
         let has_avatar = self.state.lock_safe().my_avatar.is_some();
         let mut pick_avatar = false;
         let mut clear_avatar = false;
@@ -155,7 +159,7 @@ impl AbcomApp {
         }
         if clear_avatar {
             self.state.lock_safe().clear_my_avatar();
-            self.avatar_textures.remove(&my_name);
+            self.avatar_textures.remove(&session_name);
             self.broadcast_my_avatar();
         }
         self.apply_storage_actions(storage_actions);

@@ -7,6 +7,9 @@ Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/), versi
 
 ## [Non publié]
 
+### Corrigé
+- Paramètres → Profil : la photo de profil reste affichée dans l'aperçu quand un nom affiché est choisi
+
 ## [1.0.0-beta.4]
 
 ### Ajouté
