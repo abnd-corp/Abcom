@@ -59,7 +59,7 @@ jobs:
           ref: ${{ inputs.tag || github.ref }}
 
       # Ubuntu 22.04 fournit Python 3.10, antérieur à tomllib.
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: runner.os == 'Linux'
         with:
           python-version: '3.12'
@@ -195,7 +195,7 @@ jobs:
           sudo apt-get install -y minisign
           bash scripts/sign_release.sh artifacts "${RELEASE_TAG#v}" assets/update/release.pub
 
-      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
           # Une préversion (`-beta`, `-rc`) n'est pas publiée comme « latest ».
